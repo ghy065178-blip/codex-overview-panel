@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>概览面板</title>
+    <style>
+      :root {
+        --bg-page: #0e0f12;
+        --bg-card: #141518;
+        --bg-inset: #1b1d22;
+        --bg-pill: #202329;
+        --bg-pill-hover: #282c34;
+        --bg-step-active: rgba(255, 255, 255, 0.085);
+        --border-outer: rgba(255, 255, 255, 0.09);
+        --border-divider: rgba(255, 255, 255, 0.075);
+        --border-pill: rgba(255, 255, 255, 0.085);
+        --text-primary: #f2f4f8;
+        --text-secondary: #9ba1ae;
+        --text-muted: #6e7483;
+        --accent-blue: #3b82f6;
+        --accent-blue-soft: rgba(59, 130, 246, 0.18);
+        --accent-blue-text: #60a5fa;
+        --accent-cyan: #38bdf8;
+        --accent-green: #22c55e;
+        --accent-amber: #f59e0b;
+        --accent-red: #ef4444;
+        --accent-violet: #a78bfa;
+        --ring-track: rgba(255, 255, 255, 0.12);
+        --dot-track-bg: rgba(255, 255, 255, 0.04);
+        --dot-fill-bg: rgba(255, 255, 255, 0.11);
+        --dot-color: rgba(255, 255, 255, 0.28);
+        --dot-color-lit: rgba(255, 255, 255, 0.78);
+        --dot-cursor: #f2f4f8;
+        --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.52);
+      }
+
+      [data-theme="light"] {
+        --bg-page: #f7f8fa;
+        --bg-card: #ffffff;
+        --bg-inset: #f3f5f8;
+        --bg-pill: #eceff4;
+        --bg-pill-hover: #e2e6ee;
+        --bg-step-active: rgba(15, 23, 42, 0.065);
+        --border-outer: rgba(15, 23, 42, 0.1);
+        --border-divider: rgba(15, 23, 42, 0.08);
+        --border-pill: rgba(15, 23, 42, 0.09);
+        --text-primary: #111827;
+        --text-secondary: #4b5563;
+        --text-muted: #6b7280;
+        --accent-blue-soft: rgba(59, 130, 246, 0.12);
+        --accent-blue-text: #2563eb;
+        --ring-track: rgba(15, 23, 42, 0.12);
+        --dot-track-bg: rgba(15, 23, 42, 0.04);
+        --dot-fill-bg: rgba(59, 130, 246, 0.14);
+        --dot-color: rgba(15, 23, 42, 0.22);
+        --dot-color-lit: rgba(15, 23, 42, 0.72);
+        --dot-cursor: #2563eb;
+        --shadow-popover: 0 10px 28px rgba(15, 23, 42, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg-page);
+        color: var(--text-primary);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+        font-size: 13px;
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        padding: 8px;
+      }
+
+      .panel {
+        position: relative;
+        width: 100%;
+        max-width: 396px;
+        margin: 0 auto;
+        background: var(--bg-card);
+        border: 1px solid var(--border-outer);
+        border-radius: 14px;
+        overflow: visible;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+      }
+
+      [data-theme="dark"] .panel {
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+      }
+
+      /* Top Overview Header (Antigravity 1:1) */
+      .header-bar {
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .overview-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 8px 4px 4px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 120ms ease, color 120ms ease;
+      }
+
+      .overview-toggle-btn:hover {
+        background: var(--bg-pill);
+        color: var(--text-primary);
+      }
+
+      .overview-chevron {
+        display: inline-flex;
+        color: var(--text-muted);
+        transition: transform 170ms ease;
+      }
+
+      .panel.is-collapsed .overview-chevron {
+        transform: rotate(-90deg);
+      }
+
+      .pin-state-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue-text);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        position: relative;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+      }
+
+      .icon-btn:hover {
+        background: var(--bg-pill);
+        color: var(--text-primary);
+      }
+
+      .icon-btn.active {
+        color: var(--text-primary);
+        background: var(--bg-pill);
+        border-color: var(--border-pill);
+      }
+
+      .icon-btn.pinned {
+        color: var(--accent-blue-text);
+        background: var(--accent-blue-soft);
+        border-color: rgba(59, 130, 246, 0.3);
+      }
+
+      /* Settings Popover Menu */
+      .menu-popover {
+        position: absolute;
+        top: 34px;
+        right: 0;
+        z-index: 40;
+        width: 248px;
+        padding: 8px;
+        border-radius: 12px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-outer);
+        box-shadow: var(--shadow-popover);
+        display: grid;
+        gap: 4px;
+      }
+
+      .menu-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 8px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .menu-item:hover {
+        background: var(--bg-pill);
+      }
+
+      .menu-pill {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--bg-pill);
+        color: var(--text-secondary);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+
+      .menu-pill.on {
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue-text);
+      }
+
+      .menu-divider {
+        height: 1px;
+        margin: 3px 2px;
+        background: var(--border-divider);
+      }
+
+      .menu-select-label {
+        padding: 4px 8px 2px;
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      .thread-select {
+        width: 100%;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1px solid var(--border-pill);
+        background: var(--bg-inset);
+        color: var(--text-primary);
+        font: inherit;
+        font-size: 11.5px;
+        outline: none;
+        cursor: pointer;
+      }
+
+      /* Collapsed Single-Row Bar */
+      .collapsed-strip {
+        padding: 0 12px 10px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .panel:not(.is-collapsed) .collapsed-strip {
+        display: none;
+      }
+
+      .panel.is-collapsed .panel-body {
+        display: none;
+      }
+
+      .mini-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+      }
+
+      .mini-chip strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .back-bar {
+        padding: 0 12px 10px;
+      }
+
+      .back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 7px;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue-text);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .section {
+        padding: 12px 14px;
+        border-top: 1px solid var(--border-divider);
+      }
+
+      .section-head-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 0;
+        margin-bottom: 10px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .section.sec-collapsed .section-head-btn {
+        margin-bottom: 0;
+      }
+
+      .section.sec-collapsed .section-content {
+        display: none;
+      }
+
+      .section-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .count-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 19px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--bg-pill);
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .count-badge.blue {
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue-text);
+      }
+
+      .section-head-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .section-meta {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sec-chevron {
+        display: inline-flex;
+        color: var(--text-muted);
+        transition: transform 160ms ease;
+      }
+
+      .section.sec-collapsed .sec-chevron {
+        transform: rotate(-90deg);
+      }
+
+      /* Background Tasks */
+      .bg-task-list {
+        display: grid;
+        gap: 6px;
+      }
+
+      .bg-task-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+        font-size: 11.5px;
+      }
+
+      .bg-task-name {
+        color: var(--text-primary);
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .bg-task-detail {
+        color: var(--text-muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      /* Task Progress Hero (Antigravity 1:1) */
+      .progress-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .progress-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .orb-wrap {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        user-select: none;
+      }
+
+      #orb-canvas {
+        width: 44px;
+        height: 44px;
+        display: block;
+      }
+
+      .progress-headline {
+        font-size: 15.5px;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.01em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .progress-pct {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Antigravity 20-Dot Capsule Progress Bar */
+      .dot-capsule {
+        position: relative;
+        margin-top: 12px;
+        height: 18px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--dot-track-bg);
+        border: 1px solid var(--border-pill);
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+      }
+
+      .dot-capsule-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 0%;
+        background: var(--dot-fill-bg);
+        border-radius: 999px 0 0 999px;
+        transition: width 240ms ease;
+      }
+
+      .dot-capsule-cursor {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        width: 2.5px;
+        border-radius: 999px;
+        background: var(--dot-cursor);
+        transform: translateX(-1px);
+        transition: left 240ms ease, opacity 180ms ease;
+        opacity: 0;
+        z-index: 2;
+      }
+
+      .dot-capsule-dots {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .dot-pip {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: var(--dot-color);
+        transition: background 180ms ease;
+      }
+
+      .dot-pip.lit {
+        background: var(--dot-color-lit);
+      }
+
+      /* Step Checklist (Antigravity 1:1) */
+      .steps-list {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 4px;
+      }
+
+      .step-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 5px 8px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        transition: background 140ms ease, color 140ms ease;
+      }
+
+      .step-row.running {
+        background: var(--bg-step-active);
+        color: var(--text-primary);
+        font-weight: 600;
+        padding: 7px 9px;
+      }
+
+      .step-row.complete {
+        color: var(--text-secondary);
+      }
+
+      .step-row.pending {
+        color: var(--text-muted);
+      }
+
+      .step-icon {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .step-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .mini-spinner {
+        animation: spin 1s linear infinite;
+      }
+
+      /* Bottom Tool Calls & Elapsed Row */
+      .progress-footer {
+        margin-top: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tool-calls-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 6px 2px 2px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .tool-calls-btn:hover {
+        background: var(--bg-pill);
+        color: var(--text-primary);
+      }
+
+      .tool-calls-chevron {
+        display: inline-flex;
+        transition: transform 150ms ease;
+      }
+
+      .tool-calls-btn.open .tool-calls-chevron {
+        transform: rotate(90deg);
+      }
+
+      .tool-log {
+        margin-top: 8px;
+        padding: 6px;
+        border-radius: 9px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+        display: grid;
+        gap: 4px;
+        max-height: 180px;
+        overflow-y: auto;
+      }
+
+      .tool-log-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 3px 5px;
+        border-radius: 6px;
+        font-size: 11.5px;
+      }
+
+      .tool-log-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .tool-log-name {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        color: var(--text-primary);
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .tool-log-summary {
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .tool-log-dur {
+        color: var(--text-muted);
+        font-size: 10.5px;
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Current Quota (Antigravity 1:1) */
+      .quota-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .quota-brand {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .quota-pills {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .quota-pill {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 96px;
+        height: 30px;
+        padding: 0 10px 3px;
+        border-radius: 8px;
+        background: var(--bg-pill);
+        border: 1px solid var(--border-pill);
+        overflow: hidden;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .quota-pill-tag {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+
+      .quota-pill-val {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .quota-pill-track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--ring-track);
+      }
+
+      .quota-pill-fill {
+        height: 100%;
+        background: var(--accent-blue);
+        transition: width 260ms ease;
+      }
+
+      .quota-pill-fill.warn {
+        background: var(--accent-amber);
+      }
+
+      .quota-pill-fill.danger {
+        background: var(--accent-red);
+      }
+
+      .quota-resets {
+        margin-top: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Collapsible Extended Metrics (ETA / Context / Speed) */
+      .eta-strip {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin-bottom: 8px;
+      }
+
+      .eta-box {
+        padding: 7px 9px;
+        border-radius: 8px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+      }
+
+      .eta-label {
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      .eta-val {
+        margin-top: 2px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .eta-note {
+        margin-bottom: 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .dual-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .metric-box {
+        padding: 9px;
+        border-radius: 10px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 7px;
+      }
+
+      .metric-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .context-body {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .gauge-wrap {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+      }
+
+      .gauge-track {
+        stroke: var(--ring-track);
+      }
+
+      .gauge-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .context-main {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .context-sub {
+        margin-top: 2px;
+        font-size: 10.5px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .seg-bar {
+        display: flex;
+        height: 4px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: var(--ring-track);
+      }
+
+      .seg-uncached { background: var(--accent-blue); }
+      .seg-cached { background: var(--accent-green); }
+      .seg-output { background: var(--accent-violet); }
+
+      .speed-main-row {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .speed-number {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .speed-unit {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .sparkline-svg {
+        width: 100%;
+        height: 26px;
+        display: block;
+      }
+
+      .speed-sub {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10.5px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Subagents */
+      .subagent-list {
+        display: grid;
+        gap: 6px;
+      }
+
+      .subagent-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        height: 32px;
+        padding: 0 9px;
+        border-radius: 8px;
+        border: 1px solid var(--border-pill);
+        background: var(--bg-inset);
+        color: var(--text-primary);
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .subagent-row:hover {
+        background: var(--bg-pill);
+        border-color: rgba(59, 130, 246, 0.35);
+      }
+
+      .sub-left {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .sub-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: var(--text-muted);
+      }
+
+      .sub-dot.running { background: var(--accent-blue); }
+      .sub-dot.idle { background: var(--accent-amber); }
+      .sub-dot.complete { background: var(--accent-green); }
+      .sub-dot.stopped { background: var(--accent-red); }
+
+      .sub-name {
+        font-size: 12px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .sub-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sub-model {
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: var(--bg-pill);
+        color: var(--text-secondary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10px;
+        max-width: 96px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .empty-hint {
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: var(--bg-inset);
+        color: var(--text-muted);
+        font-size: 11.5px;
+        text-align: center;
+      }
+
+      @media (max-width: 310px) {
+        .dual-grid {
+          grid-template-columns: 1fr;
+        }
+        .quota-row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .quota-pills {
+          width: 100%;
+        }
+        .quota-pill {
+          flex: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel" id="panel-root">
+      <!-- Top Header -->
+      <header class="header-bar">
+        <button class="overview-toggle-btn" id="collapse-panel-btn" type="button" title="点击收缩或展开概览面板">
+          <span>概览</span>
+          <span class="pin-state-tag" id="pin-state-tag" hidden>已固定</span>
+          <span class="overview-chevron" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </span>
+        </button>
+
+        <div class="header-actions">
+          <button class="icon-btn" id="dock-btn" type="button" title="停靠到右侧侧边栏 / 切回对话内">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="15" y1="4" x2="15" y2="20" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="pin-btn" type="button" title="固定 / 取消固定概览面板（固定后锁定展开与当前会话）">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+            </svg>
+          </button>
+
+          <button class="icon-btn" id="menu-btn" type="button" title="更多设置与会话切换">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="1.75" />
+              <circle cx="12" cy="12" r="1.75" />
+              <circle cx="12" cy="19" r="1.75" />
+            </svg>
+          </button>
+
+          <div class="menu-popover" id="menu-popover" hidden>
+            <button class="menu-item" id="toggle-ext-btn" type="button">
+              <span>显示扩展指标 (ETA/上下文/速度)</span>
+              <span class="menu-pill on" id="ext-pill">开</span>
+            </button>
+            <button class="menu-item" id="toggle-orb-btn" type="button">
+              <span>3D 粒子球动态动画</span>
+              <span class="menu-pill on" id="orb-pill">开</span>
+            </button>
+            <button class="menu-item" id="toggle-auto-btn" type="button">
+              <span>2 秒自动刷新</span>
+              <span class="menu-pill on" id="auto-pill">开</span>
+            </button>
+            <button class="menu-item" id="toggle-theme-btn" type="button">
+              <span>界面主题</span>
+              <span class="menu-pill" id="theme-pill">深色</span>
+            </button>
+            <button class="menu-item" id="refresh-now-btn" type="button">
+              <span>立即刷新数据</span>
+              <span class="menu-pill">刷新</span>
+            </button>
+            <div class="menu-divider"></div>
+            <div class="menu-select-label">监控会话</div>
+            <select class="thread-select" id="thread-select" aria-label="选择监控的 Codex 会话">
+              <option value="">自动追踪最新会话</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <!-- Collapsed Summary Strip -->
+      <div class="collapsed-strip" id="collapsed-strip">
+        <span class="mini-chip"><strong id="mini-headline">加载中</strong> <span id="mini-elapsed">0:00</span></span>
+        <span class="mini-chip">5h <strong id="mini-q5h">--</strong></span>
+        <span class="mini-chip">周 <strong id="mini-qweek">--</strong></span>
+      </div>
+
+      <!-- Expandable Body -->
+      <div class="panel-body">
+        <div class="back-bar" id="back-bar" hidden>
+          <button class="back-btn" id="back-parent-btn" type="button">← 返回主线程</button>
+        </div>
+
+        <!-- Background Tasks (shown when active > 0) -->
+        <section class="section" id="bg-section" data-section="background" hidden>
+          <button class="section-head-btn" type="button" data-toggle-section="background">
+            <span class="section-label">
+              后台任务
+              <span class="count-badge" id="bg-count">0</span>
+            </span>
+            <span class="sec-chevron" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </span>
+          </button>
+          <div class="section-content">
+            <div class="bg-task-list" id="bg-task-list"></div>
+          </div>
+        </section>
+
+        <!-- Task Progress (Antigravity 1:1 with 10-State 3D Morphing Orb) -->
+        <section class="section" data-section="progress">
+          <button class="section-head-btn" type="button" data-toggle-section="progress">
+            <span class="section-label">
+              任务进度
+              <span class="count-badge blue" id="step-count-badge" hidden>0/0</span>
+            </span>
+            <span class="section-head-right">
+              <span class="section-meta" id="orb-mode-tip"></span>
+              <span class="sec-chevron" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </span>
+          </button>
+
+          <div class="section-content">
+            <div class="progress-hero">
+              <div class="progress-hero-left">
+                <div class="orb-wrap" id="orb-wrap" title="悬停可微倾斜 3D 粒子球">
+                  <canvas id="orb-canvas" width="88" height="88"></canvas>
+                </div>
+                <div class="progress-headline" id="progress-headline">等待任务</div>
+              </div>
+              <div class="progress-pct" id="progress-pct">0%</div>
+            </div>
+
+            <!-- 20-Dot Capsule Progress Bar -->
+            <div class="dot-capsule" id="dot-capsule">
+              <div class="dot-capsule-fill" id="dot-capsule-fill"></div>
+              <div class="dot-capsule-cursor" id="dot-capsule-cursor"></div>
+              <div class="dot-capsule-dots" id="dot-capsule-dots"></div>
+            </div>
+
+            <!-- Step Checklist -->
+            <ul class="steps-list" id="steps-list" hidden></ul>
+
+            <!-- Bottom Meta Row: Tool Calls > & Elapsed -->
+            <div class="progress-footer">
+              <button class="tool-calls-btn" id="tool-calls-btn" type="button">
+                <span id="tool-calls-text">工具调用 0</span>
+                <span class="tool-calls-chevron" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 6 15 12 9 18" />
+                  </svg>
+                </span>
+              </button>
+              <span id="elapsed-text">用时 0:00</span>
+            </div>
+
+            <div class="tool-log" id="tool-log" hidden></div>
+          </div>
+        </section>
+
+        <!-- Current Quota (Codex 5h & Weekly) -->
+        <section class="section" data-section="quota">
+          <button class="section-head-btn" type="button" data-toggle-section="quota">
+            <span class="section-label">
+              当前额度
+              <span class="count-badge" id="quota-badge">2</span>
+            </span>
+            <span class="section-head-right">
+              <span class="section-meta" id="quota-meta">Codex</span>
+              <span class="sec-chevron" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </span>
+          </button>
+
+          <div class="section-content">
+            <div class="quota-row">
+              <span class="quota-brand">Codex</span>
+              <div class="quota-pills">
+                <div class="quota-pill">
+                  <span class="quota-pill-tag">5h</span>
+                  <span class="quota-pill-val" id="quota-5h-val">--</span>
+                  <div class="quota-pill-track">
+                    <div class="quota-pill-fill" id="quota-5h-fill" style="width: 0%"></div>
+                  </div>
+                </div>
+                <div class="quota-pill">
+                  <span class="quota-pill-tag">周</span>
+                  <span class="quota-pill-val" id="quota-week-val">--</span>
+                  <div class="quota-pill-track">
+                    <div class="quota-pill-fill" id="quota-week-fill" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="quota-resets">
+              <span id="quota-5h-reset">5h 重置: --</span>
+              <span id="quota-week-reset">周重置: --</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Collapsible Extended Metrics (ETA, Context, Speed) -->
+        <section class="section sec-collapsed" id="ext-section" data-section="extended">
+          <button class="section-head-btn" type="button" data-toggle-section="extended">
+            <span class="section-label">扩展指标</span>
+            <span class="section-head-right">
+              <span class="section-meta" id="ext-summary-meta">--</span>
+              <span class="sec-chevron" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </span>
+          </button>
+
+          <div class="section-content">
+            <div class="eta-strip">
+              <div class="eta-box">
+                <div class="eta-label">预计剩余</div>
+                <div class="eta-val" id="eta-remaining">--</div>
+              </div>
+              <div class="eta-box">
+                <div class="eta-label">预计总时长</div>
+                <div class="eta-val" id="eta-total">--</div>
+              </div>
+            </div>
+            <div class="eta-note" id="eta-note"></div>
+
+            <div class="dual-grid">
+              <div class="metric-box">
+                <div class="metric-head">
+                  <span>上下文占用</span>
+                  <span class="section-meta" id="cache-hit-badge">缓存 --</span>
+                </div>
+                <div class="context-body">
+                  <div class="gauge-wrap">
+                    <svg width="42" height="42" viewBox="0 0 42 42">
+                      <circle class="gauge-track" cx="21" cy="21" r="16" fill="none" stroke-width="4.2" />
+                      <circle
+                        id="context-arc"
+                        cx="21"
+                        cy="21"
+                        r="16"
+                        fill="none"
+                        stroke="#3b82f6"
+                        stroke-width="4.2"
+                        stroke-linecap="round"
+                        stroke-dasharray="100.53"
+                        stroke-dashoffset="100.53"
+                        transform="rotate(-90 21 21)"
+                      />
+                    </svg>
+                    <div class="gauge-center" id="context-pct">0%</div>
+                  </div>
+                  <div>
+                    <div class="context-main" id="context-used">0 / 0</div>
+                    <div class="context-sub" id="context-detail">输入 0 / 输出 0</div>
+                  </div>
+                </div>
+                <div class="seg-bar">
+                  <div class="seg-uncached" id="seg-uncached" style="width: 0%"></div>
+                  <div class="seg-cached" id="seg-cached" style="width: 0%"></div>
+                  <div class="seg-output" id="seg-output" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="metric-box">
+                <div class="metric-head">
+                  <span>Token 速度</span>
+                  <span class="section-meta" id="ttft-badge">首字 --</span>
+                </div>
+                <div class="speed-main-row">
+                  <span class="speed-number" id="speed-current">--</span>
+                  <span class="speed-unit">tok/s</span>
+                </div>
+                <svg class="sparkline-svg" viewBox="0 0 140 26" preserveAspectRatio="none">
+                  <path id="sparkline-area" d="" fill="rgba(59, 130, 246, 0.16)" />
+                  <path id="sparkline-line" d="" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <div class="speed-sub">
+                  <span id="speed-avg">均值 --</span>
+                  <span id="speed-peak">峰值 --</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Subagents -->
+        <section class="section" id="subagent-section" data-section="subagents">
+          <button class="section-head-btn" type="button" data-toggle-section="subagents">
+            <span class="section-label">
+              子智能体
+              <span class="count-badge" id="subagent-badge">0</span>
+            </span>
+            <span class="section-head-right">
+              <span class="section-meta" id="subagent-summary">无子任务</span>
+              <span class="sec-chevron" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </span>
+          </button>
+          <div class="section-content">
+            <div class="subagent-list" id="subagent-list">
+              <div class="empty-hint">当前会话未派生子智能体</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module">
+      const $ = (sel) => document.querySelector(sel);
+      const STORAGE_KEY = "codex-overview-panel:prefs:v1";
+
+      function loadPrefs() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        } catch {
+          return {};
+        }
+      }
+
+      function savePrefs(patch) {
+        try {
+          const cur = loadPrefs();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cur, ...patch }));
+        } catch {
+          // ignore storage quota errors inside sandboxed iframes
+        }
+      }
+
+      const prefs = loadPrefs();
+
+      const state = {
+        snapshot: null,
+        selectedThreadId: prefs.pinned ? prefs.pinnedThreadId || "" : "",
+        pinned: Boolean(prefs.pinned),
+        panelCollapsed: false,
+        showExtended: prefs.showExtended !== false,
+        animateOrb: prefs.animateOrb !== false,
+        autoRefresh: prefs.autoRefresh !== false,
+        toolLogOpen: false,
+        themeOverride: prefs.themeOverride || null,
+        displayMode: "inline",
+        availableDisplayModes: [],
+        bridgeMode: "detecting",
+        refreshInFlight: false,
+      };
+
+      // Build 20 dots inside Antigravity capsule bar
+      const dotsWrap = $("#dot-capsule-dots");
+      for (let i = 0; i < 20; i++) {
+        const dot = document.createElement("span");
+        dot.className = "dot-pip";
+        dotsWrap.appendChild(dot);
+      }
+
+      function applyTheme(hostTheme) {
+        let resolved = state.themeOverride;
+        if (!resolved) {
+          if (hostTheme === "light" || hostTheme === "dark") resolved = hostTheme;
+          else if (window.matchMedia?.("(prefers-color-scheme: light)").matches) resolved = "light";
+          else resolved = "dark";
+        }
+        document.documentElement.dataset.theme = resolved;
+        $("#theme-pill").textContent = resolved === "dark" ? "深色" : "浅色";
+      }
+      applyTheme(window.openai?.theme);
+
+      // ================================================================
+      // 128-Particle 10-State 3D Morphing Orb Engine (Antigravity 1:1)
+      // Modes: connecting | solving | searching | working | composing |
+      //        breathing | complete | stopped | error | idle
+      // ================================================================
+      const ORB_N = 128;
+      const ORB_SIZE = 44;
+      const ORB_SEEDS = (() => {
+        const out = [];
+        const ga = Math.PI * (3 - Math.sqrt(5));
+        const rings = 8;
+        const perRing = 16;
+        for (let i = 0; i < ORB_N; i++) {
+          const fy = 1 - ((i + 0.5) / ORB_N) * 2;
+          const fr = Math.sqrt(Math.max(0, 1 - fy * fy));
+          const fth = ga * i;
+          const row = Math.floor(i / perRing);
+          const col = i % perRing;
+          const latPhi = ((row + 0.8) / (rings + 0.6)) * Math.PI;
+          const latTh = (col / perRing) * Math.PI * 2;
+          const h1 = ((i * 37 + 13) % 97) / 97;
+          const h2 = ((i * 53 + 29) % 89) / 89;
+          const h3 = ((i * 71 + 7) % 83) / 83;
+          out.push({
+            fx: Math.cos(fth) * fr,
+            fy,
+            fz: Math.sin(fth) * fr,
+            fth,
+            row,
+            col,
+            latPhi,
+            latTh,
+            h1,
+            h2,
+            h3,
+            nodePhi: Math.acos(1 - (2 * ((i % 26) + 0.5)) / 26),
+            nodeTh: Math.PI * (1 + Math.sqrt(5)) * (i % 26),
+          });
+        }
+        return out;
+      })();
+
+      function rot3(x, y, z, ax, ay) {
+        const ca = Math.cos(ay);
+        const sa = Math.sin(ay);
+        const x1 = x * ca + z * sa;
+        const z1 = -x * sa + z * ca;
+        const cb = Math.cos(ax);
+        const sb = Math.sin(ax);
+        const y2 = y * cb - z1 * sb;
+        const z2 = y * sb + z1 * cb;
+        return [x1, y2, z2];
+      }
+
+      function orbParticleTarget(mode, i, t) {
+        const s = ORB_SEEDS[i];
+        if (mode === "complete" || mode === "stopped" || mode === "error") {
+          const ang = (i / ORB_N) * Math.PI * 2 - Math.PI / 2;
+          const jitter = mode === "error" ? (((i * 3) % 5) - 2) * 0.045 : 0;
+          const visible = i % 3 === 0;
+          const rad = 1.02 + jitter;
+          const [x, y, z] = rot3(Math.cos(ang) * rad, Math.sin(ang) * rad, 0, 0.12, -0.08);
+          return { x, y, z, a: visible ? (mode === "stopped" ? 0.52 : 0.78) : 0, r: visible ? 0.78 : 0.4 };
+        }
+        if (mode === "idle") {
+          const ang = (i / ORB_N) * Math.PI * 2;
+          const visible = i % 4 === 0;
+          return { x: Math.cos(ang) * 0.94, y: Math.sin(ang) * 0.94, z: 0, a: visible ? 0.42 : 0, r: 0.72 };
+        }
+        if (mode === "breathing") {
+          const b = Math.sin(t * 1.9);
+          const outer = i < 84;
+          const idx = outer ? i : i - 84;
+          const cnt = outer ? 84 : 44;
+          const ang = (idx / cnt) * Math.PI * 2 + (outer ? t * 0.22 : -t * 0.3);
+          const rad = outer ? 0.98 + b * 0.07 : 0.66 - b * 0.05;
+          const visible = idx % 2 === 0;
+          const [x, y, z] = rot3(
+            Math.cos(ang) * rad,
+            Math.sin(ang) * rad,
+            Math.sin(ang * 2) * 0.06,
+            0.12,
+            Math.sin(t * 0.5) * 0.12
+          );
+          return { x, y, z, a: visible ? (outer ? 0.82 : 0.42) : 0, r: outer ? 0.74 : 0.6 };
+        }
+        if (mode === "solving") {
+          const lock = Math.sin(t * 0.85);
+          const rowDir = s.row % 2 === 0 ? 1 : -1;
+          const twist = Math.max(0, lock) * 0.55 * rowDir;
+          const th = s.latTh + t * 0.42 * rowDir + twist;
+          const sp = Math.sin(s.latPhi);
+          const cp = Math.cos(s.latPhi);
+          const [x, y, z] = rot3(sp * Math.cos(th), cp, sp * Math.sin(th), 0.32, t * 0.38);
+          return { x, y, z, a: 0.84, r: 0.72 };
+        }
+        if (mode === "searching") {
+          const [x, y, z] = rot3(s.fx, s.fy, s.fz, 0.26, t * 0.52);
+          const scan = (t * 2.1) % (Math.PI * 2);
+          const ang = (Math.atan2(x, z) + Math.PI * 2) % (Math.PI * 2);
+          let diff = Math.abs(ang - scan);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          const beam = Math.max(0, 1 - diff / 0.52);
+          return { x, y, z, a: 0.36 + beam * 0.64, r: 0.62 + beam * 0.44 };
+        }
+        if (mode === "composing") {
+          const col = i % 16;
+          const row = Math.floor(i / 16);
+          const u = (col / 16) * Math.PI * 2 + t * 0.42;
+          const v = ((row + 0.6) / 8.2) * Math.PI;
+          const sp = Math.sin(v);
+          const cp = Math.cos(v);
+          const ripple = Math.sin(u * 2 - t * 2.8 + row * 0.65) * 0.11 * sp;
+          const rad = 0.98 + ripple;
+          const [x, y, z] = rot3(sp * Math.cos(u) * rad, cp * rad, sp * Math.sin(u) * rad, 0.26, t * 0.32);
+          const crest = 0.5 + 0.5 * Math.sin(u * 2 - t * 2.8 + row * 0.65);
+          return { x, y, z, a: 0.32 + crest * 0.66, r: 0.62 + crest * 0.3 };
+        }
+        if (mode === "working") {
+          const phi0 = Math.acos(Math.max(-1, Math.min(1, s.fy)));
+          const flow = t * (0.9 + 0.55 * Math.sin(phi0 * 2 - t * 1.2));
+          const th = s.fth + flow;
+          const phi = Math.max(0.14, Math.min(Math.PI - 0.14, phi0 + Math.sin(t * 1.7 + s.h1 * 6.283) * 0.16));
+          const sp = Math.sin(phi);
+          const cp = Math.cos(phi);
+          const rad = 0.96 + 0.06 * Math.sin(t * 2.4 + s.h2 * 6.283);
+          const [x, y, z] = rot3(sp * Math.cos(th) * rad, cp * rad, sp * Math.sin(th) * rad, 0.24, t * 0.45);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + s.h3 * 6.283);
+          return { x, y, z, a: 0.34 + pulse * 0.62, r: 0.6 + pulse * 0.34 };
+        }
+        // connecting (constellation nodes + faint dust)
+        if (i < 26) {
+          const phi = s.nodePhi + Math.sin(t * (0.24 + s.h1 * 0.3) + s.h2 * 6.283) * 0.22;
+          const th = s.nodeTh + t * (0.28 + s.h3 * 0.26);
+          const [x, y, z] = rot3(Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th), 0.22, t * 0.22);
+          return { x, y, z, a: 0.94, r: 0.86 };
+        }
+        const [x, y, z] = rot3(s.fx * 0.96, s.fy * 0.96, s.fz * 0.96, 0.22, t * 0.26);
+        return { x, y, z, a: 0.2, r: 0.52 };
+      }
+
+      const orbCanvas = $("#orb-canvas");
+      const orbCtx = orbCanvas.getContext("2d");
+      const orbWrap = $("#orb-wrap");
+
+      function setupOrbDpr() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        orbCanvas.width = Math.round(ORB_SIZE * dpr);
+        orbCanvas.height = Math.round(ORB_SIZE * dpr);
+        orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      setupOrbDpr();
+
+      const orb = {
+        mode: "idle",
+        t: 1.2,
+        particles: Array.from({ length: ORB_N }, (_, i) => orbParticleTarget("idle", i, 1.2)),
+        channels: { edge: 0, check: 0, stop: 0, err: 0 },
+        tiltX: 0,
+        tiltY: 0,
+        targetTiltX: 0,
+        targetTiltY: 0,
+        lastFrameTs: performance.now(),
+      };
+
+      orbWrap.addEventListener("pointermove", (e) => {
+        const rect = orbWrap.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        orb.targetTiltY = nx * 0.38;
+        orb.targetTiltX = -ny * 0.38;
+      });
+      orbWrap.addEventListener("pointerleave", () => {
+        orb.targetTiltX = 0;
+        orb.targetTiltY = 0;
+      });
+
+      function drawMorphOrb(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - orb.lastFrameTs) / 1000));
+        orb.lastFrameTs = now;
+        if (state.animateOrb) orb.t += dt;
+
+        const lerpRate = 1 - Math.exp(-dt * 8.5);
+        for (let i = 0; i < ORB_N; i++) {
+          const target = orbParticleTarget(orb.mode, i, orb.t);
+          const p = orb.particles[i];
+          p.x += (target.x - p.x) * lerpRate;
+          p.y += (target.y - p.y) * lerpRate;
+          p.z += (target.z - p.z) * lerpRate;
+          p.a += (target.a - p.a) * lerpRate;
+          p.r += (target.r - p.r) * lerpRate;
+        }
+
+        const chRate = 1 - Math.exp(-dt * 9.5);
+        orb.channels.edge += ((orb.mode === "connecting" ? 1 : 0) - orb.channels.edge) * chRate;
+        orb.channels.check += ((orb.mode === "complete" ? 1 : 0) - orb.channels.check) * chRate;
+        orb.channels.stop += ((orb.mode === "stopped" ? 1 : 0) - orb.channels.stop) * chRate;
+        orb.channels.err += ((orb.mode === "error" ? 1 : 0) - orb.channels.err) * chRate;
+        orb.tiltX += (orb.targetTiltX - orb.tiltX) * chRate;
+        orb.tiltY += (orb.targetTiltY - orb.tiltY) * chRate;
+
+        const isDark = document.documentElement.dataset.theme !== "light";
+        const mono = isDark ? [244, 244, 246] : [24, 24, 27];
+        const rgba = (a) => `rgba(${mono[0]},${mono[1]},${mono[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+
+        const cx = ORB_SIZE / 2;
+        const cy = ORB_SIZE / 2;
+        const R = ORB_SIZE * 0.39;
+        const fov = 3.4;
+        const unit = ORB_SIZE / 44;
+
+        orbCtx.clearRect(0, 0, ORB_SIZE, ORB_SIZE);
+
+        const projected = new Array(ORB_N);
+        for (let i = 0; i < ORB_N; i++) {
+          const p = orb.particles[i];
+          const [rx, ry, rz] = orb.tiltX || orb.tiltY ? rot3(p.x, p.y, p.z, orb.tiltX, orb.tiltY) : [p.x, p.y, p.z];
+          const s = fov / (fov - rz);
+          projected[i] = { sx: cx + rx * R * s, sy: cy + ry * R * s, z: rz, s, d: (rz + 1) * 0.5, a: p.a, r: p.r };
+        }
+
+        // Constellation edges + traveling signal pulses
+        if (orb.channels.edge > 0.01) {
+          orbCtx.lineWidth = Math.max(0.55, unit * 0.6);
+          const nodeCount = 26;
+          const activeEdges = [];
+          for (let i = 0; i < nodeCount; i++) {
+            const a0 = orb.particles[i];
+            const pa = projected[i];
+            for (let j = i + 1; j < nodeCount; j++) {
+              const b0 = orb.particles[j];
+              const dist = Math.hypot(a0.x - b0.x, a0.y - b0.y, a0.z - b0.z);
+              if (dist < 0.95) {
+                const pb = projected[j];
+                const fade = (1 - dist / 0.95) * (0.2 + 0.8 * ((pa.d + pb.d) * 0.5)) * orb.channels.edge;
+                orbCtx.strokeStyle = rgba(fade * (isDark ? 0.46 : 0.36));
+                orbCtx.beginPath();
+                orbCtx.moveTo(pa.sx, pa.sy);
+                orbCtx.lineTo(pb.sx, pb.sy);
+                orbCtx.stroke();
+                if (activeEdges.length < 4 && fade > 0.22) activeEdges.push([pa, pb]);
+              }
+            }
+          }
+          for (let k = 0; k < activeEdges.length; k++) {
+            const [pa, pb] = activeEdges[k];
+            const u = (orb.t * 0.85 + k * 0.33) % 1;
+            orbCtx.fillStyle = rgba(0.9 * orb.channels.edge);
+            orbCtx.beginPath();
+            orbCtx.arc(pa.sx + (pb.sx - pa.sx) * u, pa.sy + (pb.sy - pa.sy) * u, Math.max(0.75, unit * 0.95), 0, Math.PI * 2);
+            orbCtx.fill();
+          }
+        }
+
+        // Depth-sorted particles
+        projected.sort((a, b) => a.z - b.z);
+        for (const p of projected) {
+          if (p.a < 0.015) continue;
+          const depthAlpha = p.a * (0.16 + 0.84 * Math.pow(Math.max(0, p.d), 1.15));
+          orbCtx.fillStyle = rgba(depthAlpha * (isDark ? 0.96 : 0.88));
+          orbCtx.beginPath();
+          orbCtx.arc(p.sx, p.sy, Math.max(0.45, p.r * unit * p.s), 0, Math.PI * 2);
+          orbCtx.fill();
+        }
+
+        // Terminal center glyphs (check / stop / error)
+        if (orb.channels.check > 0.02 || orb.channels.stop > 0.02 || orb.channels.err > 0.02) {
+          orbCtx.save();
+          orbCtx.lineCap = "round";
+          orbCtx.lineJoin = "round";
+          orbCtx.lineWidth = Math.max(1.65, ORB_SIZE * 0.042);
+          if (orb.channels.check > 0.02) {
+            orbCtx.strokeStyle = rgba(0.88 * orb.channels.check);
+            orbCtx.beginPath();
+            orbCtx.moveTo(cx - ORB_SIZE * 0.12, cy + ORB_SIZE * 0.01);
+            orbCtx.lineTo(cx - ORB_SIZE * 0.03, cy + ORB_SIZE * 0.1);
+            orbCtx.lineTo(cx + ORB_SIZE * 0.13, cy - ORB_SIZE * 0.09);
+            orbCtx.stroke();
+          }
+          if (orb.channels.stop > 0.02) {
+            orbCtx.fillStyle = rgba(0.68 * orb.channels.stop);
+            const sq = ORB_SIZE * 0.15;
+            orbCtx.beginPath();
+            if (orbCtx.roundRect) orbCtx.roundRect(cx - sq / 2, cy - sq / 2, sq, sq, ORB_SIZE * 0.032);
+            else orbCtx.rect(cx - sq / 2, cy - sq / 2, sq, sq);
+            orbCtx.fill();
+          }
+          if (orb.channels.err > 0.02) {
+            orbCtx.strokeStyle = rgba(0.88 * orb.channels.err);
+            orbCtx.fillStyle = rgba(0.88 * orb.channels.err);
+            orbCtx.beginPath();
+            orbCtx.moveTo(cx, cy - ORB_SIZE * 0.12);
+            orbCtx.lineTo(cx, cy + ORB_SIZE * 0.03);
+            orbCtx.stroke();
+            orbCtx.beginPath();
+            orbCtx.arc(cx, cy + ORB_SIZE * 0.11, Math.max(1.1, ORB_SIZE * 0.026), 0, Math.PI * 2);
+            orbCtx.fill();
+          }
+          orbCtx.restore();
+        }
+
+        requestAnimationFrame(drawMorphOrb);
+      }
+      requestAnimationFrame(drawMorphOrb);
+
+      const MODE_TIPS = {
+        connecting: "协作连接",
+        solving: "思考推演",
+        searching: "检索查阅",
+        working: "工具执行",
+        composing: "生成回复",
+        breathing: "等待确认",
+        complete: "已完成",
+        stopped: "已停止",
+        error: "出错",
+        idle: "空闲",
+      };
+
+      // ---- Formatters ----
+      function formatDuration(ms) {
+        if (ms === null || ms === undefined || !Number.isFinite(ms)) return "--";
+        const totalSec = Math.max(0, Math.round(ms / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        return `${m}:${String(s).padStart(2, "0")}`;
+      }
+
+      function formatStepDur(ms) {
+        if (ms === null || ms === undefined || !Number.isFinite(ms)) return "";
+        if (ms < 1000) return `${(Math.max(100, Math.round(ms / 100) * 100) / 1000).toFixed(1)}s`;
+        if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+        return formatDuration(ms);
+      }
+
+      function formatTokens(n) {
+        if (n === null || n === undefined || !Number.isFinite(n)) return "0";
+        if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+        if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+        return String(Math.round(n));
+      }
+
+      function formatCountdown(targetMs, nowMs) {
+        if (!targetMs || !Number.isFinite(targetMs)) return "--";
+        const diffMs = targetMs - nowMs;
+        if (diffMs <= 0) return "已重置";
+        const totalMin = Math.floor(diffMs / 60_000);
+        const days = Math.floor(totalMin / (60 * 24));
+        const hours = Math.floor((totalMin % (60 * 24)) / 60);
+        const mins = totalMin % 60;
+        if (days > 0) return `${days}天${hours}小时后`;
+        if (hours > 0) return `${hours}小时${mins}分后`;
+        return `${Math.max(1, mins)}分钟后`;
+      }
+
+      // ---- MCP Apps JSON-RPC Bridge ----
+      let rpcId = 0;
+      const pendingRpc = new Map();
+      const inIframe = window.parent && window.parent !== window;
+
+      function rpcNotify(method, params) {
+        if (!inIframe) return;
+        window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+      }
+
+      function rpcRequest(method, params, timeoutMs = 4500) {
+        return new Promise((resolve, reject) => {
+          const id = ++rpcId;
+          const timer = setTimeout(() => {
+            pendingRpc.delete(id);
+            reject(new Error(`RPC timeout: ${method}`));
+          }, timeoutMs);
+          pendingRpc.set(id, {
+            resolve: (v) => {
+              clearTimeout(timer);
+              resolve(v);
+            },
+            reject: (e) => {
+              clearTimeout(timer);
+              reject(e);
+            },
+          });
+          window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        });
+      }
+
+      window.addEventListener(
+        "message",
+        (event) => {
+          if (event.source !== window.parent) return;
+          const msg = event.data;
+          if (!msg || msg.jsonrpc !== "2.0") return;
+
+          if (typeof msg.id === "number") {
+            const pending = pendingRpc.get(msg.id);
+            if (!pending) return;
+            pendingRpc.delete(msg.id);
+            if (msg.error) pending.reject(msg.error);
+            else pending.resolve(msg.result);
+            return;
+          }
+
+          if (msg.method === "ui/notifications/tool-result") {
+            const sc = msg.params?.structuredContent;
+            if (sc) {
+              state.snapshot = sc;
+              render();
+            }
+          } else if (msg.method === "ui/notifications/host-context-changed") {
+            if (msg.params?.theme) applyTheme(msg.params.theme);
+            if (msg.params?.displayMode) {
+              state.displayMode = msg.params.displayMode;
+              $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
+            }
+          }
+        },
+        { passive: true }
+      );
+
+      let bridgeReadyPromise = null;
+
+      async function requestPreferredSideMode() {
+        const avail = state.availableDisplayModes || [];
+        const preferred = avail.includes("pip") ? "pip" : "fullscreen";
+        try {
+          if (state.bridgeMode === "mcp-apps") {
+            const res = await rpcRequest("ui/request-display-mode", { mode: preferred }, 2500);
+            if (res?.mode) state.displayMode = res.mode;
+          } else if (window.openai?.requestDisplayMode) {
+            const res = await window.openai.requestDisplayMode({ mode: preferred });
+            if (res?.mode) state.displayMode = res.mode;
+          }
+        } catch {
+          // host may keep inline if user-gesture is required; user can also click dock button
+        }
+        $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
+      }
+
+      async function toggleDockSidePanel() {
+        const nextMode =
+          state.displayMode === "inline"
+            ? (state.availableDisplayModes.includes("pip") ? "pip" : "fullscreen")
+            : "inline";
+        try {
+          if (bridgeReadyPromise) await bridgeReadyPromise;
+          if (state.bridgeMode === "mcp-apps") {
+            const res = await rpcRequest("ui/request-display-mode", { mode: nextMode }, 2500);
+            state.displayMode = res?.mode || nextMode;
+          } else if (window.openai?.requestDisplayMode) {
+            const res = await window.openai.requestDisplayMode({ mode: nextMode });
+            state.displayMode = res?.mode || nextMode;
+          }
+        } catch {
+          // ignore if host declines
+        }
+        $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
+      }
+
+      async function initBridge() {
+        applyTheme(window.openai?.theme);
+        if (window.openai?.displayMode) state.displayMode = window.openai.displayMode;
+        if (window.openai?.toolOutput) {
+          state.snapshot = window.openai.toolOutput;
+          render();
+        }
+        if (!inIframe) {
+          state.bridgeMode = "preview-http";
+          return;
+        }
+        try {
+          const initRes = await rpcRequest(
+            "ui/initialize",
+            {
+              appInfo: { name: "codex-overview-panel", version: "1.1.0" },
+              appCapabilities: {
+                availableDisplayModes: ["pip", "fullscreen", "inline"],
+              },
+              protocolVersion: "2026-01-26",
+            },
+            2500
+          );
+          if (initRes?.hostContext?.theme) applyTheme(initRes.hostContext.theme);
+          if (initRes?.hostContext?.displayMode) state.displayMode = initRes.hostContext.displayMode;
+          if (Array.isArray(initRes?.hostContext?.availableDisplayModes)) {
+            state.availableDisplayModes = initRes.hostContext.availableDisplayModes;
+          }
+          rpcNotify("ui/notifications/initialized", {});
+          state.bridgeMode = "mcp-apps";
+
+          // Automatically dock into the right-hand side panel instead of staying inline in the chat bubble
+          if (state.displayMode === "inline") {
+            void requestPreferredSideMode();
+          } else {
+            $("#dock-btn").classList.add("active");
+          }
+        } catch {
+          state.bridgeMode = window.openai?.callTool ? "window-openai" : "preview-http";
+          if (state.bridgeMode === "window-openai" && state.displayMode === "inline") {
+            void requestPreferredSideMode();
+          }
+        }
+      }
+
+      async function fetchSnapshot(threadId = state.selectedThreadId) {
+        if (state.refreshInFlight) return;
+        state.refreshInFlight = true;
+        try {
+          if (bridgeReadyPromise) await bridgeReadyPromise;
+          let next = null;
+          if (state.bridgeMode === "mcp-apps") {
+            const res = await rpcRequest("tools/call", {
+              name: "codex_overview_snapshot",
+              arguments: { ...(threadId ? { threadId } : {}), includeRecentThreads: true },
+            });
+            next = res?.structuredContent ?? null;
+          } else if (state.bridgeMode === "window-openai" && window.openai?.callTool) {
+            const res = await window.openai.callTool("codex_overview_snapshot", {
+              ...(threadId ? { threadId } : {}),
+              includeRecentThreads: true,
+            });
+            next = res?.structuredContent ?? res ?? null;
+          } else {
+            const qs = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
+            const resp = await fetch(`/api/snapshot${qs}`, { cache: "no-store" });
+            if (resp.ok) next = await resp.json();
+          }
+          if (next) {
+            state.snapshot = next;
+            render();
+          }
+        } catch (err) {
+          console.error("Failed to fetch Codex overview snapshot:", err);
+        } finally {
+          state.refreshInFlight = false;
+        }
+      }
+
+      // ---- Renderers ----
+      function renderCapsuleBar(percent, status) {
+        const clamped = Math.min(100, Math.max(0, percent || 0));
+        $("#dot-capsule-fill").style.width = `${clamped}%`;
+        const cursor = $("#dot-capsule-cursor");
+        if (status === "running" && clamped > 0 && clamped < 100) {
+          cursor.style.left = `${clamped}%`;
+          cursor.style.opacity = "1";
+        } else {
+          cursor.style.opacity = "0";
+        }
+        const litCount = Math.round((clamped / 100) * 20);
+        const pips = dotsWrap.children;
+        for (let i = 0; i < pips.length; i++) {
+          pips[i].classList.toggle("lit", i < litCount);
+        }
+      }
+
+      function renderSteps(steps) {
+        const listEl = $("#steps-list");
+        if (!Array.isArray(steps) || steps.length === 0) {
+          listEl.hidden = true;
+          return;
+        }
+        listEl.hidden = false;
+        listEl.innerHTML = "";
+        for (const step of steps) {
+          const li = document.createElement("li");
+          li.className = `step-row ${step.status}`;
+          const icon = document.createElement("span");
+          icon.className = "step-icon";
+          if (step.status === "complete") {
+            icon.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" opacity="0.55"/><polyline points="8.5 12.2 11 14.6 15.8 9.6"/></svg>`;
+          } else if (step.status === "running") {
+            icon.innerHTML = `<svg class="mini-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+          } else {
+            icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" opacity="0.45"><circle cx="12" cy="12" r="8.5"/></svg>`;
+          }
+          const title = document.createElement("span");
+          title.className = "step-title";
+          title.textContent = step.title;
+          title.title = step.title;
+          li.append(icon, title);
+          listEl.appendChild(li);
+        }
+      }
+
+      function renderToolLog(tools) {
+        const logEl = $("#tool-log");
+        if (!state.toolLogOpen || !Array.isArray(tools) || tools.length === 0) {
+          logEl.hidden = true;
+          return;
+        }
+        logEl.hidden = false;
+        logEl.innerHTML = "";
+        for (const item of [...tools].reverse()) {
+          const row = document.createElement("div");
+          row.className = "tool-log-row";
+          const left = document.createElement("div");
+          left.className = "tool-log-left";
+          const name = document.createElement("span");
+          name.className = "tool-log-name";
+          name.textContent = item.name;
+          const summary = document.createElement("span");
+          summary.className = "tool-log-summary";
+          summary.textContent = item.summary !== item.name ? item.summary : "";
+          left.append(name, summary);
+          const dur = document.createElement("span");
+          dur.className = "tool-log-dur";
+          dur.textContent = item.status === "running" ? "运行中" : formatStepDur(item.durationMs);
+          row.append(left, dur);
+          logEl.appendChild(row);
+        }
+      }
+
+      function renderQuotaPill(valId, fillId, win) {
+        const valEl = $(valId);
+        const fillEl = $(fillId);
+        if (!win) {
+          valEl.textContent = "--";
+          fillEl.style.width = "0%";
+          fillEl.className = "quota-pill-fill";
+          return;
+        }
+        const rem = win.remainingPercent;
+        valEl.textContent = `${Math.round(rem)}%`;
+        fillEl.style.width = `${Math.min(100, Math.max(0, rem))}%`;
+        fillEl.className = "quota-pill-fill";
+        if (rem <= 10) fillEl.classList.add("danger");
+        else if (rem <= 25) fillEl.classList.add("warn");
+      }
+
+      function renderSparkline(values) {
+        const lineEl = $("#sparkline-line");
+        const areaEl = $("#sparkline-area");
+        if (!Array.isArray(values) || values.length === 0) {
+          lineEl.setAttribute("d", "");
+          areaEl.setAttribute("d", "");
+          return;
+        }
+        const pts = values.length === 1 ? [values[0], values[0]] : values;
+        const max = Math.max(...pts, 10);
+        const min = Math.min(...pts, 0);
+        const span = Math.max(max - min, 1);
+        const w = 140;
+        const h = 22;
+        const coords = pts.map((v, i) => [
+          Number(((i / (pts.length - 1)) * w).toFixed(1)),
+          Number((2 + h - ((v - min) / span) * h).toFixed(1)),
+        ]);
+        const lineD = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x} ${y}`).join(" ");
+        lineEl.setAttribute("d", lineD);
+        areaEl.setAttribute("d", `${lineD} L${w} 26 L0 26 Z`);
+      }
+
+      function renderBackgroundTasks(tasks) {
+        const sec = $("#bg-section");
+        const list = $("#bg-task-list");
+        if (!Array.isArray(tasks) || tasks.length === 0) {
+          sec.hidden = true;
+          return;
+        }
+        sec.hidden = false;
+        $("#bg-count").textContent = String(tasks.length);
+        list.innerHTML = "";
+        for (const t of tasks) {
+          const row = document.createElement("div");
+          row.className = "bg-task-row";
+          const name = document.createElement("span");
+          name.className = "bg-task-name";
+          name.textContent = t.label;
+          const detail = document.createElement("span");
+          detail.className = "bg-task-detail";
+          detail.textContent = formatStepDur(t.durationMs) || t.detail;
+          row.append(name, detail);
+          list.appendChild(row);
+        }
+      }
+
+      function renderSubagents(subagents) {
+        const sec = $("#subagent-section");
+        const listEl = $("#subagent-list");
+        const total = subagents?.totalCount ?? 0;
+        $("#subagent-badge").textContent = String(total);
+        if (total === 0) {
+          sec.hidden = true;
+          return;
+        }
+        sec.hidden = false;
+        const parts = [];
+        if (subagents.activeCount > 0) parts.push(`${subagents.activeCount} 运行中`);
+        if (subagents.idleCount > 0) parts.push(`${subagents.idleCount} 待机`);
+        if (subagents.completedCount > 0) parts.push(`${subagents.completedCount} 已完成`);
+        if (subagents.stoppedCount > 0) parts.push(`${subagents.stoppedCount} 已停止`);
+        $("#subagent-summary").textContent = parts.join(" / ") || `${total} 个`;
+
+        listEl.innerHTML = "";
+        for (const sub of subagents.items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "subagent-row";
+          btn.addEventListener("click", () => {
+            state.selectedThreadId = sub.id;
+            fetchSnapshot(sub.id);
+          });
+          const left = document.createElement("div");
+          left.className = "sub-left";
+          const dot = document.createElement("span");
+          dot.className = `sub-dot ${sub.status}`;
+          const name = document.createElement("span");
+          name.className = "sub-name";
+          name.textContent = sub.label;
+          left.append(dot, name);
+          const right = document.createElement("div");
+          right.className = "sub-right";
+          if (sub.model) {
+            const m = document.createElement("span");
+            m.className = "sub-model";
+            m.textContent = sub.model;
+            right.appendChild(m);
+          }
+          const stat = document.createElement("span");
+          stat.textContent = sub.contextPercent !== null ? `${sub.contextPercent}%` : `${formatTokens(sub.tokensUsed)}`;
+          right.appendChild(stat);
+          btn.append(left, right);
+          listEl.appendChild(btn);
+        }
+      }
+
+      function renderThreadSelector(snapshot) {
+        const select = $("#thread-select");
+        const recent = snapshot.recentThreads || [];
+        const desiredSig = recent.map((t) => `${t.id}:${t.title}`).join("|");
+        if (select.dataset.sig !== desiredSig || select.options.length <= 1) {
+          select.innerHTML = "";
+          const autoOpt = document.createElement("option");
+          autoOpt.value = "";
+          autoOpt.textContent = "自动追踪最新会话";
+          select.appendChild(autoOpt);
+          for (const item of recent) {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = item.title;
+            select.appendChild(opt);
+          }
+          select.dataset.sig = desiredSig;
+        }
+        select.value = state.selectedThreadId || "";
+
+        const backBar = $("#back-bar");
+        if (snapshot.thread?.parentThreadId) {
+          backBar.hidden = false;
+          $("#back-parent-btn").dataset.parentId = snapshot.thread.parentThreadId;
+        } else {
+          backBar.hidden = true;
+        }
+      }
+
+      function syncPreferenceControls() {
+        $("#pin-btn").classList.toggle("pinned", state.pinned);
+        $("#pin-state-tag").hidden = !state.pinned;
+        $("#ext-section").hidden = !state.showExtended;
+        $("#ext-pill").textContent = state.showExtended ? "开" : "关";
+        $("#ext-pill").classList.toggle("on", state.showExtended);
+        $("#orb-pill").textContent = state.animateOrb ? "开" : "关";
+        $("#orb-pill").classList.toggle("on", state.animateOrb);
+        $("#auto-pill").textContent = state.autoRefresh ? "开" : "关";
+        $("#auto-pill").classList.toggle("on", state.autoRefresh);
+        if (state.pinned && state.panelCollapsed) {
+          state.panelCollapsed = false;
+          $("#panel-root").classList.remove("is-collapsed");
+        }
+      }
+
+      let lastReportedHeight = 0;
+      function scheduleSizeSync() {
+        requestAnimationFrame(() => {
+          const rect = $("#panel-root").getBoundingClientRect();
+          const h = Math.ceil(rect.height + 16);
+          const w = Math.ceil(window.innerWidth || rect.width + 16);
+          if (Math.abs(h - lastReportedHeight) >= 2) {
+            lastReportedHeight = h;
+            if (state.bridgeMode === "mcp-apps") {
+              rpcNotify("ui/notifications/size-changed", { width: w, height: h });
+            }
+          }
+        });
+      }
+
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => scheduleSizeSync()).observe($("#panel-root"));
+      }
+
+      function render() {
+        syncPreferenceControls();
+        const snap = state.snapshot;
+        if (!snap) return;
+
+        const nowMs = Date.now();
+        const prog = snap.progress || {};
+        const status = prog.status || "idle";
+        orb.mode = prog.orbMode || "idle";
+
+        renderThreadSelector(snap);
+        renderBackgroundTasks(snap.backgroundTasks);
+
+        const liveDelta = status === "running" && snap.generatedAtMs ? Math.max(0, nowMs - snap.generatedAtMs) : 0;
+        const liveElapsed = (prog.elapsedMs || 0) + liveDelta;
+        const liveEta =
+          status === "running" && typeof prog.etaMs === "number" ? Math.max(0, prog.etaMs - liveDelta) : prog.etaMs;
+
+        // Antigravity headline formatting (e.g. "等待模型响应 (4s)")
+        let headline = prog.headline || "等待任务";
+        if (status === "running" && prog.orbMode === "connecting" && headline === "等待模型响应") {
+          headline = `等待模型响应 (${Math.max(1, Math.round(liveElapsed / 1000))}s)`;
+        }
+        $("#progress-headline").textContent = headline;
+        $("#progress-pct").textContent = `${Math.round(prog.progressPercent || 0)}%`;
+        $("#orb-mode-tip").textContent = MODE_TIPS[orb.mode] || "";
+
+        const stepBadge = $("#step-count-badge");
+        if (prog.totalSteps > 0) {
+          stepBadge.hidden = false;
+          stepBadge.textContent = `${prog.completedSteps}/${prog.totalSteps}`;
+        } else {
+          stepBadge.hidden = true;
+        }
+
+        renderCapsuleBar(prog.progressPercent || 0, status);
+        renderSteps(prog.steps || []);
+        $("#tool-calls-text").textContent = `工具调用 ${prog.toolCalls || 0}`;
+        $("#elapsed-text").textContent = `用时 ${formatDuration(liveElapsed)}`;
+        renderToolLog(prog.recentTools || []);
+
+        // Codex Quota
+        const quota = snap.quota;
+        renderQuotaPill("#quota-5h-val", "#quota-5h-fill", quota?.primary5h);
+        renderQuotaPill("#quota-week-val", "#quota-week-fill", quota?.secondaryWeekly);
+        $("#quota-5h-reset").textContent = `5h 重置: ${formatCountdown(quota?.primary5h?.resetsAtMs, nowMs)}`;
+        $("#quota-week-reset").textContent = `周重置: ${formatCountdown(quota?.secondaryWeekly?.resetsAtMs, nowMs)}`;
+        $("#quota-meta").textContent = quota?.fromFallback ? "最近采样" : "当前会话";
+
+        // Extended Metrics (ETA, Context, Speed)
+        const etaStr =
+          status === "complete" ? "0:00" : liveEta !== null && liveEta !== undefined ? `~${formatDuration(liveEta)}` : "--";
+        $("#eta-remaining").textContent = etaStr;
+        $("#eta-total").textContent =
+          prog.estimatedTotalMs !== null && prog.estimatedTotalMs !== undefined ? `~${formatDuration(prog.estimatedTotalMs)}` : "--";
+        $("#eta-note").textContent = prog.etaBasis || "";
+
+        const ctx = snap.context;
+        const arc = $("#context-arc");
+        const circ = 2 * Math.PI * 16;
+        if (ctx) {
+          const pct = Math.min(100, Math.max(0, ctx.fillPercent));
+          arc.setAttribute("stroke-dashoffset", String((circ * (1 - pct / 100)).toFixed(2)));
+          arc.setAttribute("stroke", pct >= 85 ? "#ef4444" : pct >= 65 ? "#f59e0b" : "#3b82f6");
+          $("#context-pct").textContent = `${Math.round(pct)}%`;
+          $("#context-used").textContent = `${formatTokens(ctx.usedTokens)} / ${formatTokens(ctx.contextWindow)}`;
+          $("#context-detail").textContent = `输入 ${formatTokens(ctx.inputTokens)} / 输出 ${formatTokens(ctx.outputTokens)}`;
+          $("#cache-hit-badge").textContent = `缓存 ${ctx.cacheHitRate}%`;
+          const sum = Math.max(ctx.uncachedInputTokens + ctx.cachedInputTokens + ctx.outputTokens, 1);
+          $("#seg-uncached").style.width = `${((ctx.uncachedInputTokens / sum) * 100).toFixed(1)}%`;
+          $("#seg-cached").style.width = `${((ctx.cachedInputTokens / sum) * 100).toFixed(1)}%`;
+          $("#seg-output").style.width = `${((ctx.outputTokens / sum) * 100).toFixed(1)}%`;
+        } else {
+          arc.setAttribute("stroke-dashoffset", String(circ.toFixed(2)));
+          $("#context-pct").textContent = "--";
+          $("#context-used").textContent = "-- / --";
+          $("#context-detail").textContent = "暂无采样";
+          $("#cache-hit-badge").textContent = "缓存 --";
+        }
+
+        const spd = snap.speed;
+        const speedStr = spd?.currentTokPerSec !== null && spd?.currentTokPerSec !== undefined ? spd.currentTokPerSec.toFixed(1) : "--";
+        $("#speed-current").textContent = speedStr;
+        $("#speed-avg").textContent = spd?.avgTokPerSec !== null && spd?.avgTokPerSec !== undefined ? `均值 ${spd.avgTokPerSec.toFixed(1)}` : "均值 --";
+        $("#speed-peak").textContent = spd?.peakTokPerSec !== null && spd?.peakTokPerSec !== undefined ? `峰值 ${spd.peakTokPerSec.toFixed(1)}` : "峰值 --";
+        $("#ttft-badge").textContent = spd?.ttftMs !== null && spd?.ttftMs !== undefined ? `首字 ${(spd.ttftMs / 1000).toFixed(1)}s` : "首字 --";
+        renderSparkline(spd?.sparkline || []);
+
+        $("#ext-summary-meta").textContent = `${etaStr} | ${ctx ? `${Math.round(ctx.fillPercent)}%` : "--"} | ${speedStr} tok/s`;
+
+        // Collapsed strip
+        $("#mini-headline").textContent = headline;
+        $("#mini-elapsed").textContent = formatDuration(liveElapsed);
+        $("#mini-q5h").textContent = quota?.primary5h ? `${Math.round(quota.primary5h.remainingPercent)}%` : "--";
+        $("#mini-qweek").textContent = quota?.secondaryWeekly ? `${Math.round(quota.secondaryWeekly.remainingPercent)}%` : "--";
+
+        renderSubagents(snap.subagents);
+        scheduleSizeSync();
+      }
+
+      // ---- Interactions ----
+      $("#dock-btn").addEventListener("click", () => {
+        void toggleDockSidePanel();
+      });
+
+      $("#collapse-panel-btn").addEventListener("click", () => {
+        if (state.pinned) {
+          // Unpin automatically if user explicitly collapses while pinned? Better: keep pin meaningful — toggle collapse freely, and show pin state
+          state.pinned = false;
+          savePrefs({ pinned: false, pinnedThreadId: "" });
+        }
+        state.panelCollapsed = !state.panelCollapsed;
+        $("#panel-root").classList.toggle("is-collapsed", state.panelCollapsed);
+        syncPreferenceControls();
+        scheduleSizeSync();
+      });
+
+      $("#pin-btn").addEventListener("click", () => {
+        state.pinned = !state.pinned;
+        if (state.pinned) {
+          state.panelCollapsed = false;
+          $("#panel-root").classList.remove("is-collapsed");
+          const lockedId = state.selectedThreadId || state.snapshot?.thread?.id || "";
+          state.selectedThreadId = lockedId;
+          savePrefs({ pinned: true, pinnedThreadId: lockedId });
+        } else {
+          state.selectedThreadId = "";
+          savePrefs({ pinned: false, pinnedThreadId: "" });
+          fetchSnapshot("");
+        }
+        syncPreferenceControls();
+        scheduleSizeSync();
+      });
+
+      const menuPopover = $("#menu-popover");
+      $("#menu-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        menuPopover.hidden = !menuPopover.hidden;
+      });
+      document.addEventListener("click", (e) => {
+        if (!menuPopover.hidden && !menuPopover.contains(e.target) && e.target !== $("#menu-btn")) {
+          menuPopover.hidden = true;
+        }
+      });
+
+      $("#toggle-ext-btn").addEventListener("click", () => {
+        state.showExtended = !state.showExtended;
+        savePrefs({ showExtended: state.showExtended });
+        syncPreferenceControls();
+        scheduleSizeSync();
+      });
+
+      $("#toggle-orb-btn").addEventListener("click", () => {
+        state.animateOrb = !state.animateOrb;
+        savePrefs({ animateOrb: state.animateOrb });
+        syncPreferenceControls();
+      });
+
+      $("#toggle-auto-btn").addEventListener("click", () => {
+        state.autoRefresh = !state.autoRefresh;
+        savePrefs({ autoRefresh: state.autoRefresh });
+        syncPreferenceControls();
+      });
+
+      $("#toggle-theme-btn").addEventListener("click", () => {
+        const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        state.themeOverride = cur;
+        savePrefs({ themeOverride: cur });
+        applyTheme(cur);
+      });
+
+      $("#refresh-now-btn").addEventListener("click", () => {
+        menuPopover.hidden = true;
+        fetchSnapshot();
+      });
+
+      $("#thread-select").addEventListener("change", (e) => {
+        state.selectedThreadId = e.target.value;
+        if (state.pinned) savePrefs({ pinnedThreadId: state.selectedThreadId });
+        menuPopover.hidden = true;
+        fetchSnapshot(state.selectedThreadId);
+      });
+
+      $("#back-parent-btn").addEventListener("click", (e) => {
+        const pid = e.currentTarget.dataset.parentId || "";
+        state.selectedThreadId = pid;
+        fetchSnapshot(pid);
+      });
+
+      $("#tool-calls-btn").addEventListener("click", (e) => {
+        state.toolLogOpen = !state.toolLogOpen;
+        e.currentTarget.classList.toggle("open", state.toolLogOpen);
+        renderToolLog(state.snapshot?.progress?.recentTools || []);
+        scheduleSizeSync();
+      });
+
+      document.querySelectorAll("[data-toggle-section]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sec = btn.closest(".section");
+          if (sec) sec.classList.toggle("sec-collapsed");
+          scheduleSizeSync();
+        });
+      });
+
+      // ---- Boot ----
+      syncPreferenceControls();
+      bridgeReadyPromise = initBridge();
+      bridgeReadyPromise.then(() => {
+        if (!state.snapshot) fetchSnapshot();
+      });
+
+      setInterval(() => {
+        if (state.autoRefresh) fetchSnapshot();
+      }, 2000);
+
+      setInterval(() => {
+        if (state.snapshot?.progress?.status === "running") render();
+      }, 1000);
+    </script>
+  </body>
+</html>

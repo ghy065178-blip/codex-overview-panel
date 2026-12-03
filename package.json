@@ -1,0 +1,59 @@
+{
+  "name": "codex-overview-panel",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cross-platform Codex official plugin with an Antigravity-style Overview conversation panel: 10-state 3D morphing particle orb, 20-dot progress bar, steps, tool calls, Codex 5h/weekly quota, collapsible ETA/context/speed, and subagent monitor.",
+  "license": "MIT",
+  "author": "ghy065178-blip",
+  "homepage": "https://github.com/ghy065178-blip/codex-overview-panel#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ghy065178-blip/codex-overview-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ghy065178-blip/codex-overview-panel/issues"
+  },
+  "keywords": [
+    "codex",
+    "openai",
+    "mcp",
+    "mcp-apps",
+    "plugin",
+    "overview",
+    "telemetry",
+    "quota",
+    "progress"
+  ],
+  "bin": {
+    "codex-overview-panel": "./scripts/install.mjs"
+  },
+  "files": [
+    "assets/",
+    "public/",
+    "scripts/",
+    "skills/",
+    "src/",
+    ".codex-plugin/",
+    ".mcp.json",
+    "plugin.json",
+    "install.sh",
+    "install.ps1",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node ./src/server.mjs",
+    "preview": "node ./src/server.mjs --http --port 3847",
+    "test": "node --test ./test/*.test.mjs",
+    "install:codex": "node ./scripts/install.mjs",
+    "uninstall:codex": "node ./scripts/uninstall.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.1",
+    "@modelcontextprotocol/sdk": "^1.20.2",
+    "zod": "^3.25.76"
+  }
+}

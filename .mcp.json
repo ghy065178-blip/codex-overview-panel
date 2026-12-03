@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "codex_overview": {
+      "command": "node",
+      "args": [
+        "./src/server.mjs"
+      ],
+      "env_vars": [
+        "HOME",
+        "USERPROFILE",
+        "CODEX_HOME",
+        "PATH"
+      ],
+      "default_tools_approval_mode": "approve",
+      "startup_timeout_sec": 10,
+      "tool_timeout_sec": 60
+    }
+  }
+}
