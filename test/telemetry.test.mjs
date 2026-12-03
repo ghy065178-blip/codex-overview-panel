@@ -138,6 +138,32 @@ test("readUserActivityTimes and resolveCallingThreadId respect UI switch timesta
     // Explicit meta overrides everything
     const metaResolved = resolveCallingThreadId({ codexHome: tmpHome, extra: { _meta: { threadId: tA } } });
     assert.equal(metaResolved, tA);
+
+    // Without explicit meta, static UI launch returns null so panel tracks active conversation
+    assert.equal(resolveCallingThreadId({ codexHome: tmpHome, extra: {} }), null);
+
+    // Draft client-new-thread handling: unbound draft shows clean idle draft snapshot
+    const draftSnap = buildOverviewSnapshot({
+      codexHome: tmpHome,
+      clientThreadId: "client-new-thread:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    });
+    assert.equal(draftSnap.isDraft, true);
+    assert.equal(draftSnap.progress.status, "idle");
+    assert.equal(draftSnap.thread.title, "新对话 (待发送)");
+
+    // Bound client-new-thread in client-thread-bindings-v1 resolves to mapped UUID
+    const globalDb2 = new DatabaseSync(path.join(tmpHome, ".codex-global-state.sqlite"));
+    globalDb2
+      .prepare("INSERT INTO settings (scope, key, value) VALUES ('electron-owner-atoms:test', 'client-thread-bindings-v1', ?)")
+      .run(JSON.stringify({ "client-new-thread:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": tA }));
+    globalDb2.close();
+
+    const boundDraftSnap = buildOverviewSnapshot({
+      codexHome: tmpHome,
+      clientThreadId: "client-new-thread:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    });
+    assert.equal(Boolean(boundDraftSnap.isDraft), false);
+    assert.equal(boundDraftSnap.thread.id, tA);
   } finally {
     rmSync(tmpHome, { recursive: true, force: true });
   }

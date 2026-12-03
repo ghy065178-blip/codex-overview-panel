@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "codex-overview-panel",
-  "version": "1.1.0",
-  "description": "Antigravity-style Overview conversation panel for Codex Desktop: 10-state 3D morphing particle orb, 20-dot progress bar, steps, tool calls, Codex 5h & weekly quota, collapsible ETA/context/speed, and subagent monitor.",
+  "version": "1.2.0",
+  "description": "Antigravity-style Overview conversation panel for Codex Desktop: zero-token pure UI launch, 10-state 3D morphing particle orb, 20-dot progress bar, live ETA countdown, Codex 5h & weekly quota, collapsible context/speed, and subagent monitor.",
   "author": {
     "name": "ghy065178-blip",
     "url": "https://github.com/ghy065178-blip"
@@ -10,12 +10,11 @@
   "homepage": "https://github.com/ghy065178-blip/codex-overview-panel",
   "repository": "https://github.com/ghy065178-blip/codex-overview-panel",
   "license": "MIT",
-  "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "概览面板",
-    "shortDescription": "1:1 Antigravity 风格任务进度 10 态粒子球、20 点阵进度条与 Codex 5h/周额度",
-    "longDescription": "专为 Codex 桌面端打造的伴随概览面板：新对话自动展开并停靠侧栏，支持一键收缩伸展与图钉固定，内置 10 种状态 3D 变形粒子球、步骤清单、工具调用流水、Codex 5h/周额度以及可折叠的预计耗时、上下文占用、Token 速度与子智能体监控。",
+    "shortDescription": "零 Token 纯 UI 伴随面板：10 态粒子球、20 点阵进度条、真实 ETA 与 Codex 5h/周额度",
+    "longDescription": "专为 Codex 桌面端打造的零 Token 伴随概览面板：直接从右侧栏原生标签入口打开，不占用模型上下文或对话轮次耗时，支持一键收缩伸展、图钉固定、10 种状态 3D 变形粒子球、步骤清单、工具调用流水、Codex 5h/周额度及实时倒计时 ETA。",
     "developerName": "ghy065178-blip",
     "category": "Developer Tools",
     "capabilities": [
@@ -25,16 +24,13 @@
     "websiteURL": "https://github.com/ghy065178-blip/codex-overview-panel",
     "brandColor": "#3B82F6",
     "logo": "./assets/icon.svg",
-    "composerIcon": "./assets/icon.svg",
-    "defaultPrompt": [
-      "打开概览面板"
-    ]
+    "composerIcon": "./assets/icon.svg"
   },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "概览面板",
-        "shortDescription": "Antigravity 风格任务进度 10 态粒子球与 Codex 5h/周额度",
+        "shortDescription": "零 Token 纯 UI 伴随面板：10 态粒子球与 Codex 5h/周额度",
         "developerName": "ghy065178-blip",
         "category": "Developer Tools",
         "capabilities": [
@@ -43,8 +39,7 @@
         ],
         "brandColor": "#3B82F6",
         "logo": "./assets/icon.svg",
-        "composerIcon": "./assets/icon.svg",
-        "defaultPrompt": "打开概览面板"
+        "composerIcon": "./assets/icon.svg"
       }
     }
   }

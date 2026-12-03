@@ -14,8 +14,7 @@ const CODEX_HOME = process.env.CODEX_HOME
 const PERMANENT_PLUGIN_DIR = path.join(CODEX_HOME, "plugins", "local", "codex-overview-panel");
 const CONFIG_PATH = path.join(CODEX_HOME, "config.toml");
 const AGENTS_PATH = path.join(CODEX_HOME, "AGENTS.md");
-const SKILL_DST_DIR = path.join(CODEX_HOME, "skills", "codex-overview-panel");
-const SKILL_DST = path.join(SKILL_DST_DIR, "SKILL.md");
+const LEGACY_SKILL_DIR = path.join(CODEX_HOME, "skills", "codex-overview-panel");
 
 const TOML_BEGIN = "# >>> codex-overview-panel >>>";
 const TOML_END = "# <<< codex-overview-panel <<<";
@@ -62,17 +61,6 @@ function buildTomlBlock(serverScriptPath) {
   ].join("\n");
 }
 
-function buildAgentsBlock() {
-  return [
-    MD_BEGIN,
-    "## Codex 概览面板自动展开规则",
-    "- 在每个新对话的第 1 轮用户消息开始时，立即无参调用一次 `codex_overview_panel` MCP 工具，使右侧「概览面板」自动打开；不要为打开面板做额外解释，直接继续回答用户的实际问题。",
-    "- 同一对话的后续轮次不要重复调用 `codex_overview_panel`（面板每 2 秒自动刷新），除非用户明确要求重新打开。",
-    MD_END,
-    "",
-  ].join("\n");
-}
-
 function stripTomlBlock(content) {
   const re = new RegExp(`${TOML_BEGIN}[\\s\\S]*?${TOML_END}\\r?\\n?`, "g");
   return content
@@ -81,9 +69,9 @@ function stripTomlBlock(content) {
     .trimEnd();
 }
 
-function stripAgentsBlock(content) {
-  const re = new RegExp(`${MD_BEGIN}[\\s\\S]*?${MD_END}\\r?\\n?`, "g");
-  return content.replace(re, "").trimEnd();
+function stripLegacyAgentsBlock(content) {
+  const re = new RegExp(`\\r?\\n?${MD_BEGIN}[\\s\\S]*?${MD_END}\\r?\\n?`, "g");
+  return content.replace(re, "\n").trimEnd() + "\n";
 }
 
 function ensureDependencies(targetRoot) {
@@ -108,7 +96,6 @@ function main() {
 
   const targetRoot = resolveInstallRoot();
   const serverScript = path.join(targetRoot, "src", "server.mjs");
-  const skillSrc = path.join(targetRoot, "skills", "codex-overview-panel", "SKILL.md");
 
   ensureDependencies(targetRoot);
   mkdirSync(CODEX_HOME, { recursive: true });
@@ -122,21 +109,24 @@ function main() {
   writeFileSync(CONFIG_PATH, nextCfg, "utf8");
   console.log(`已注册 [mcp_servers.codex_overview] -> ${CONFIG_PATH}`);
 
-  // 2. Install companion skill
-  mkdirSync(SKILL_DST_DIR, { recursive: true });
-  copyFileSync(skillSrc, SKILL_DST);
-  console.log(`已安装伴随技能 -> ${SKILL_DST}`);
+  // 2. Clean up any legacy AGENTS.md auto-open prompt block & skill so zero tokens are spent
+  if (existsSync(AGENTS_PATH)) {
+    const existingAgents = readFileSync(AGENTS_PATH, "utf8");
+    if (existingAgents.includes(MD_BEGIN)) {
+      const agentsBackup = backupIfExists(AGENTS_PATH);
+      if (agentsBackup) console.log(`已备份 AGENTS.md -> ${agentsBackup}`);
+      writeFileSync(AGENTS_PATH, stripLegacyAgentsBlock(existingAgents), "utf8");
+      console.log(`已清理旧版 AGENTS.md 自动唤起规则（切换为零 Token 纯 UI 模式）`);
+    }
+  }
 
-  // 3. Add auto-open rule to AGENTS.md
-  const agentsBackup = backupIfExists(AGENTS_PATH);
-  if (agentsBackup) console.log(`已备份 AGENTS.md -> ${agentsBackup}`);
-  const existingAgents = existsSync(AGENTS_PATH) ? readFileSync(AGENTS_PATH, "utf8") : "";
-  const cleanedAgents = stripAgentsBlock(existingAgents);
-  const nextAgents = `${cleanedAgents}${cleanedAgents ? "\n\n" : ""}${buildAgentsBlock()}`;
-  writeFileSync(AGENTS_PATH, nextAgents, "utf8");
-  console.log(`已写入新对话自动展开规则 -> ${AGENTS_PATH}`);
+  if (existsSync(LEGACY_SKILL_DIR)) {
+    rmSync(LEGACY_SKILL_DIR, { recursive: true, force: true });
+    console.log(`已移除旧版伴随技能目录: ${LEGACY_SKILL_DIR}`);
+  }
 
-  console.log("\n一键安装完成！请完全重启 Codex 桌面端，新建任意对话后概览面板将自动展开。");
+  console.log("\n安装完成！请完全重启 Codex 桌面端。");
+  console.log("使用方式：在 Codex 右侧栏点击「+」选择「概览面板」即可零 Token 秒开并常驻跟随当前对话。");
 }
 
 main();

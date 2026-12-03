@@ -448,40 +448,71 @@ function getThreadRecord(codexHome, threadId) {
 }
 
 /**
- * Resolves the specific thread ID that just invoked `codex_overview_panel`,
- * ensuring each conversation's panel instance binds permanently to its own thread.
+ * Resolves a Codex UI draft `client-new-thread:<uuid>` identifier to its persisted
+ * thread UUID via `.codex-global-state.sqlite` (`client-thread-bindings-v1`).
  */
-export function resolveCallingThreadId({ codexHome: customHome, extra, nowMs = Date.now() } = {}) {
-  const codexHome = resolveCodexHome(customHome);
-  const meta = extra?._meta && typeof extra._meta === "object" ? extra._meta : null;
-  if (meta) {
-    const candidateKeys = ["threadId", "conversationId", "openai/threadId", "codex/threadId"];
-    for (const key of candidateKeys) {
-      const val = meta[key];
-      if (typeof val === "string") {
-        const m = val.match(UUID_RE);
+export function resolveClientThreadBinding(codexHome, clientThreadId) {
+  if (!clientThreadId || typeof clientThreadId !== "string") return null;
+  const trimmed = clientThreadId.trim();
+  if (!trimmed) return null;
+  if (!trimmed.startsWith("client-new-thread:")) {
+    const m = trimmed.match(UUID_RE);
+    return m ? m[0] : null;
+  }
+
+  const dbPath = path.join(codexHome, ".codex-global-state.sqlite");
+  if (!existsSync(dbPath)) return null;
+  let db = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const rows = db
+      .prepare("SELECT value FROM settings WHERE key LIKE '%client-thread-bindings-v1'")
+      .all();
+    for (const row of rows) {
+      const parsed = safeJsonParse(row?.value);
+      if (!parsed || typeof parsed !== "object") continue;
+      const mapped = parsed[trimmed];
+      if (typeof mapped === "string") {
+        const m = mapped.match(UUID_RE);
         if (m) return m[0];
       }
     }
-  }
-
-  const recent = listRecentThreads({ codexHome, limit: 8, includeSubagents: false });
-  for (const item of recent) {
-    if (!item.rolloutPath || !existsSync(item.rolloutPath)) continue;
-    try {
-      const st = statSync(item.rolloutPath);
-      if (nowMs - st.mtimeMs <= 20_000) {
-        const quick = parseRolloutQuickStats(item.rolloutPath, nowMs);
-        if (quick?.lastTurnStatus === "running") {
-          return item.id;
-        }
+  } catch {
+    // ignore lock or unavailable global state
+  } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
   }
+  return null;
+}
 
-  return getThreadRecord(codexHome, undefined)?.id || null;
+/**
+ * Extracts an explicit thread or clientThread ID when provided by Codex host metadata.
+ * Returns null when opened via static UI without explicit thread metadata so the panel
+ * tracks active conversations instead of locking onto a stale thread.
+ */
+export function resolveCallingThreadId({ codexHome: customHome, extra } = {}) {
+  const codexHome = resolveCodexHome(customHome);
+  const meta = extra?._meta && typeof extra._meta === "object" ? extra._meta : null;
+  if (!meta) return null;
+
+  const candidateKeys = ["threadId", "conversationId", "openai/threadId", "codex/threadId", "clientThreadId"];
+  for (const key of candidateKeys) {
+    const val = meta[key];
+    if (typeof val === "string" && val.trim()) {
+      if (val.startsWith("client-new-thread:")) {
+        return resolveClientThreadBinding(codexHome, val) || val.trim();
+      }
+      const m = val.match(UUID_RE);
+      if (m) return m[0];
+    }
+  }
+  return null;
 }
 
 function parseRolloutQuickStats(rolloutPath, nowMs) {
@@ -1577,9 +1608,57 @@ function summarizeSpeed(speedSamples, latestTurn) {
   };
 }
 
-export function buildOverviewSnapshot({ codexHome: customHome, threadId, includeRecentThreads = true, nowMs = Date.now() } = {}) {
+export function buildOverviewSnapshot({
+  codexHome: customHome,
+  threadId,
+  clientThreadId,
+  includeRecentThreads = true,
+  nowMs = Date.now(),
+} = {}) {
   const codexHome = resolveCodexHome(customHome);
-  const thread = getThreadRecord(codexHome, threadId);
+  let targetThreadId = threadId;
+  const effectiveClientId =
+    clientThreadId || (typeof targetThreadId === "string" && targetThreadId.startsWith("client-new-thread:") ? targetThreadId : null);
+
+  if (effectiveClientId) {
+    const mapped = resolveClientThreadBinding(codexHome, effectiveClientId);
+    if (mapped) {
+      targetThreadId = mapped;
+    } else if (!threadId || threadId.startsWith("client-new-thread:")) {
+      const recentThreads = includeRecentThreads ? listRecentThreads({ codexHome, limit: 15 }) : [];
+      const baseline = getHistoricalBaseline(codexHome, nowMs);
+      const fallbackQuota = findLatestQuotaFallback(codexHome, nowMs);
+      return {
+        generatedAtMs: nowMs,
+        codexHome,
+        found: true,
+        isDraft: true,
+        thread: {
+          id: effectiveClientId,
+          parentThreadId: null,
+          title: "新对话 (待发送)",
+          model: null,
+          reasoningEffort: null,
+          cwd: null,
+          tokensUsed: 0,
+          updatedAtMs: nowMs,
+          isSubagent: false,
+          agentNickname: null,
+          agentRole: null,
+        },
+        backgroundTasks: [],
+        progress: computeTaskProgressAndEta({ turns: [], explicitPlan: null, baseline, nowMs, fileMtimeMs: nowMs }),
+        quota: fallbackQuota ? { ...fallbackQuota, fromFallback: true } : null,
+        context: null,
+        totalUsage: null,
+        speed: summarizeSpeed([], null),
+        subagents: { items: [], activeCount: 0, idleCount: 0, completedCount: 0, stoppedCount: 0, totalCount: 0 },
+        recentThreads,
+      };
+    }
+  }
+
+  const thread = getThreadRecord(codexHome, targetThreadId);
   const recentThreads = includeRecentThreads ? listRecentThreads({ codexHome, limit: 15 }) : [];
   const baseline = getHistoricalBaseline(codexHome, nowMs);
 

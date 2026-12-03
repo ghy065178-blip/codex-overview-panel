@@ -19,7 +19,7 @@ import { applySelfUpdate, checkForUpdates, CURRENT_VERSION, getCachedUpdateInfo 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
-const WIDGET_URI = "ui://codex-overview/antigravity-panel-v3.html";
+const WIDGET_URI = "ui://codex-overview/antigravity-panel-v4.html";
 const PANEL_HTML_PATH = path.join(ROOT_DIR, "public", "panel.html");
 const ICON_SVG_PATH = path.join(ROOT_DIR, "assets", "icon.svg");
 
@@ -112,7 +112,7 @@ export function createOverviewServer() {
     {
       title: "概览面板",
       description:
-        "Use this at the start of every new conversation (once on turn 1) or when the user asks to open the Antigravity-style Overview conversation panel showing live 10-state 3D particle task progress, ETA countdown, steps, tool calls, Codex 5h/weekly quota, and subagents.",
+        "App-only right-side Overview conversation panel showing 10-state 3D particle task progress, live ETA countdown, steps, tool calls, Codex 5h/weekly quota, and subagents.",
       inputSchema: {},
       annotations: {
         readOnlyHint: true,
@@ -121,25 +121,27 @@ export function createOverviewServer() {
         idempotentHint: true,
       },
       _meta: {
-        ui: { resourceUri: WIDGET_URI },
+        ui: {
+          resourceUri: WIDGET_URI,
+          visibility: ["app"],
+        },
         "openai/ui": {
           entrypoints: [{ type: "thread" }],
         },
+        "openai/visibility": "private",
         "openai/outputTemplate": WIDGET_URI,
         "openai/widgetAccessible": true,
-        "openai/toolInvocation/invoking": "正在打开概览面板...",
-        "openai/toolInvocation/invoked": "概览面板已打开",
       },
     },
     async (_args, extra) => {
-      const callingThreadId = resolveCallingThreadId({ extra });
+      const explicitThreadId = resolveCallingThreadId({ extra });
       const base = buildOverviewSnapshot({
-        threadId: callingThreadId || undefined,
+        threadId: explicitThreadId || undefined,
         includeRecentThreads: true,
       });
       const snapshot = {
         ...base,
-        boundThreadId: base.thread?.id || callingThreadId || null,
+        boundThreadId: explicitThreadId || null,
         update: getCachedUpdateInfo(),
       };
       return {
@@ -161,10 +163,10 @@ export function createOverviewServer() {
     "codex_overview_snapshot",
     {
       title: "刷新概览快照",
-      description:
-        "Use this to fetch a fresh read-only Codex telemetry snapshot (10-state orb, steps, tool calls, 5h/weekly quota, ETA, context, speed, subagents) without re-rendering the panel.",
+      description: "App-only read-only telemetry snapshot refresh for the Overview panel.",
       inputSchema: {
         threadId: z.string().optional().describe("Optional Codex thread ID to inspect."),
+        clientThreadId: z.string().optional().describe("Optional Codex draft clientThreadId to resolve."),
         includeRecentThreads: z.boolean().optional().default(true),
       },
       annotations: {
@@ -174,12 +176,15 @@ export function createOverviewServer() {
         idempotentHint: true,
       },
       _meta: {
+        ui: { visibility: ["app"] },
+        "openai/visibility": "private",
         "openai/widgetAccessible": true,
       },
     },
-    async ({ threadId, includeRecentThreads }) => {
+    async ({ threadId, clientThreadId, includeRecentThreads }) => {
       const base = buildOverviewSnapshot({
         threadId,
+        clientThreadId,
         includeRecentThreads: includeRecentThreads !== false,
       });
       const snapshot = {
@@ -202,7 +207,7 @@ export function createOverviewServer() {
     "codex_list_threads",
     {
       title: "列出最近 Codex 会话",
-      description: "Use this to list recent Codex threads and their subagent counts.",
+      description: "App-only helper to list recent Codex threads.",
       inputSchema: {
         limit: z.number().int().min(1).max(50).optional().default(15),
         includeSubagents: z.boolean().optional().default(false),
@@ -214,6 +219,8 @@ export function createOverviewServer() {
         idempotentHint: true,
       },
       _meta: {
+        ui: { visibility: ["app"] },
+        "openai/visibility": "private",
         "openai/widgetAccessible": true,
       },
     },
@@ -235,7 +242,7 @@ export function createOverviewServer() {
     "codex_overview_check_update",
     {
       title: "检查插件更新",
-      description: "Check GitHub for the latest codex-overview-panel release.",
+      description: "App-only helper to check GitHub for the latest codex-overview-panel release.",
       inputSchema: {
         force: z.boolean().optional().default(true),
       },
@@ -246,6 +253,8 @@ export function createOverviewServer() {
         idempotentHint: true,
       },
       _meta: {
+        ui: { visibility: ["app"] },
+        "openai/visibility": "private",
         "openai/widgetAccessible": true,
       },
     },
@@ -269,7 +278,7 @@ export function createOverviewServer() {
     "codex_overview_apply_update",
     {
       title: "一键更新插件",
-      description: "Download and install the latest codex-overview-panel release from GitHub.",
+      description: "App-only helper to download and install the latest codex-overview-panel release.",
       inputSchema: {},
       annotations: {
         readOnlyHint: false,
@@ -278,6 +287,8 @@ export function createOverviewServer() {
         idempotentHint: true,
       },
       _meta: {
+        ui: { visibility: ["app"] },
+        "openai/visibility": "private",
         "openai/widgetAccessible": true,
       },
     },
@@ -352,7 +363,8 @@ async function startHttp({ host, port }) {
 
     if (req.method === "GET" && url.pathname === "/api/snapshot") {
       const threadId = url.searchParams.get("threadId") || undefined;
-      const base = buildOverviewSnapshot({ threadId, includeRecentThreads: true });
+      const clientThreadId = url.searchParams.get("clientThreadId") || undefined;
+      const base = buildOverviewSnapshot({ threadId, clientThreadId, includeRecentThreads: true });
       const snapshot = { ...base, update: getCachedUpdateInfo() };
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",

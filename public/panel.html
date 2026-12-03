@@ -159,11 +159,20 @@
         background: var(--bg-inset);
         border: 1px solid var(--border-pill);
         color: var(--text-muted);
+        font: inherit;
         font-size: 10.5px;
         font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        cursor: pointer;
+        transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+      }
+
+      .thread-chip:hover {
+        background: var(--bg-pill);
+        color: var(--text-primary);
+        border-color: rgba(59, 130, 246, 0.35);
       }
 
       .update-chip {
@@ -1281,7 +1290,7 @@
               </svg>
             </span>
           </button>
-          <span class="thread-chip" id="current-thread-chip" hidden></span>
+          <button class="thread-chip" id="current-thread-chip" type="button" title="当前监控对话，点击切换" hidden></button>
           <button class="update-chip" id="update-chip" type="button" hidden title="发现新版本，点击查看详情">
             <span id="update-chip-text">新版本</span>
           </button>
@@ -1342,7 +1351,7 @@
             </button>
             <button class="menu-item" id="check-update-btn" type="button">
               <span>检查新版本更新</span>
-              <span class="menu-pill" id="version-pill">v1.1.0</span>
+              <span class="menu-pill" id="version-pill">v1.2.0</span>
             </button>
             <div class="menu-divider"></div>
             <div class="menu-select-label">监控会话</div>
@@ -1640,6 +1649,8 @@
       const state = {
         snapshot: null,
         boundThreadId: null,
+        hostClientThreadId: null,
+        pinnedThreadId: "",
         trackingMode: "active", // "bound" | "active" | "manual"
         selectedThreadId: "",
         pinned: Boolean(prefs.pinned),
@@ -1657,6 +1668,45 @@
         bridgeMode: "detecting",
         refreshInFlight: false,
       };
+
+      const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+      function extractHostThreadHint(obj) {
+        if (!obj || typeof obj !== "object") return null;
+        const keys = ["threadId", "conversationId", "clientThreadId", "chatId", "openai/threadId", "codex/threadId"];
+        for (const k of keys) {
+          const val = obj[k];
+          if (typeof val === "string" && val.trim()) {
+            const trimmed = val.trim();
+            if (trimmed.startsWith("client-new-thread:")) return { clientThreadId: trimmed, threadId: null };
+            const m = trimmed.match(UUID_RE);
+            if (m) return { clientThreadId: null, threadId: m[0] };
+          }
+        }
+        return null;
+      }
+
+      function applyHostThreadHint(hint) {
+        if (!hint) return false;
+        let changed = false;
+        if (hint.threadId && hint.threadId !== state.boundThreadId) {
+          state.boundThreadId = hint.threadId;
+          state.hostClientThreadId = null;
+          if (state.trackingMode !== "manual" && !state.pinned) {
+            state.trackingMode = "bound";
+            state.selectedThreadId = hint.threadId;
+          }
+          changed = true;
+        } else if (hint.clientThreadId && hint.clientThreadId !== state.hostClientThreadId) {
+          state.hostClientThreadId = hint.clientThreadId;
+          state.boundThreadId = null;
+          if (state.trackingMode !== "manual" && !state.pinned) {
+            state.trackingMode = "bound";
+          }
+          changed = true;
+        }
+        return changed;
+      }
 
       // Live monotonic countdown state
       const countdown = {
@@ -2187,13 +2237,21 @@
 
       function applyIncomingToolResult(sc) {
         if (!sc) return;
-        const incomingBoundId = sc.boundThreadId || sc.thread?.id || null;
-        if (incomingBoundId && (!state.boundThreadId || sc.boundThreadId)) {
-          state.boundThreadId = incomingBoundId;
-          if (state.trackingMode !== "manual") {
-            state.trackingMode = "bound";
-            state.selectedThreadId = incomingBoundId;
+        const explicitBound = sc.boundThreadId;
+        if (explicitBound) {
+          if (typeof explicitBound === "string" && explicitBound.startsWith("client-new-thread:")) {
+            state.hostClientThreadId = explicitBound;
+            state.boundThreadId = null;
+          } else {
+            state.boundThreadId = explicitBound;
+            state.hostClientThreadId = null;
           }
+          if (state.trackingMode !== "manual" && !state.pinned) {
+            state.trackingMode = "bound";
+            state.selectedThreadId = state.boundThreadId || "";
+          }
+        } else if (!state.boundThreadId && !state.hostClientThreadId && state.trackingMode !== "manual" && !state.pinned) {
+          state.trackingMode = "active";
         }
         state.snapshot = sc;
         syncLiveCountdown(sc.progress || {}, Date.now());
@@ -2223,6 +2281,10 @@
             if (msg.params?.displayMode) {
               state.displayMode = msg.params.displayMode;
               $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
+            }
+            const hint = extractHostThreadHint(msg.params);
+            if (applyHostThreadHint(hint)) {
+              void fetchSnapshot();
             }
           }
         },
@@ -2271,6 +2333,7 @@
       async function initBridge() {
         applyTheme(window.openai?.theme);
         if (window.openai?.displayMode) state.displayMode = window.openai.displayMode;
+        applyHostThreadHint(extractHostThreadHint(window.openai));
         if (window.openai?.toolOutput) {
           applyIncomingToolResult(window.openai.toolOutput);
         }
@@ -2282,7 +2345,7 @@
           const initRes = await rpcRequest(
             "ui/initialize",
             {
-              appInfo: { name: "codex-overview-panel", version: "1.1.0" },
+              appInfo: { name: "codex-overview-panel", version: "1.2.0" },
               appCapabilities: {
                 availableDisplayModes: ["pip", "fullscreen", "inline"],
               },
@@ -2295,6 +2358,7 @@
           if (Array.isArray(initRes?.hostContext?.availableDisplayModes)) {
             state.availableDisplayModes = initRes.hostContext.availableDisplayModes;
           }
+          applyHostThreadHint(extractHostThreadHint(initRes?.hostContext));
           rpcNotify("ui/notifications/initialized", {});
           state.bridgeMode = "mcp-apps";
 
@@ -2311,40 +2375,61 @@
         }
       }
 
-      function getEffectiveThreadId() {
-        if (state.trackingMode === "bound" && state.boundThreadId) return state.boundThreadId;
-        if (state.trackingMode === "manual" && state.selectedThreadId) return state.selectedThreadId;
-        return "";
+      function getEffectiveThreadTarget() {
+        if (state.pinned && state.pinnedThreadId) {
+          return { threadId: state.pinnedThreadId, clientThreadId: "" };
+        }
+        if (state.trackingMode === "manual" && state.selectedThreadId) {
+          return { threadId: state.selectedThreadId, clientThreadId: "" };
+        }
+        if (state.trackingMode === "bound") {
+          if (state.boundThreadId) return { threadId: state.boundThreadId, clientThreadId: "" };
+          if (state.hostClientThreadId) return { threadId: "", clientThreadId: state.hostClientThreadId };
+        }
+        return { threadId: "", clientThreadId: "" };
       }
 
       async function fetchSnapshot(explicitThreadId, { manual = false } = {}) {
         if (state.refreshInFlight) return;
         state.refreshInFlight = true;
         if (manual) $("#refresh-btn").classList.add("spinning");
-        const threadId = explicitThreadId !== undefined ? explicitThreadId : getEffectiveThreadId();
+        const target =
+          explicitThreadId !== undefined
+            ? { threadId: explicitThreadId, clientThreadId: "" }
+            : getEffectiveThreadTarget();
         try {
           if (bridgeReadyPromise) await bridgeReadyPromise;
           let next = null;
           if (state.bridgeMode === "mcp-apps") {
             const res = await rpcRequest("tools/call", {
               name: "codex_overview_snapshot",
-              arguments: { ...(threadId ? { threadId } : {}), includeRecentThreads: true },
+              arguments: {
+                ...(target.threadId ? { threadId: target.threadId } : {}),
+                ...(target.clientThreadId ? { clientThreadId: target.clientThreadId } : {}),
+                includeRecentThreads: true,
+              },
             });
             next = res?.structuredContent ?? null;
           } else if (state.bridgeMode === "window-openai" && window.openai?.callTool) {
             const res = await window.openai.callTool("codex_overview_snapshot", {
-              ...(threadId ? { threadId } : {}),
+              ...(target.threadId ? { threadId: target.threadId } : {}),
+              ...(target.clientThreadId ? { clientThreadId: target.clientThreadId } : {}),
               includeRecentThreads: true,
             });
             next = res?.structuredContent ?? res ?? null;
           } else {
-            const qs = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
+            const params = new URLSearchParams();
+            if (target.threadId) params.set("threadId", target.threadId);
+            if (target.clientThreadId) params.set("clientThreadId", target.clientThreadId);
+            const qs = params.toString() ? `?${params.toString()}` : "";
             const resp = await fetch(`/api/snapshot${qs}`, { cache: "no-store" });
             if (resp.ok) next = await resp.json();
           }
           if (next) {
-            if (!state.boundThreadId && next.thread?.id && state.trackingMode === "active") {
+            // Once a draft client-new-thread resolves to a real UUID, latch onto that UUID
+            if (state.hostClientThreadId && !next.isDraft && next.thread?.id && !next.thread.id.startsWith("client-new-thread:")) {
               state.boundThreadId = next.thread.id;
+              state.hostClientThreadId = null;
             }
             state.snapshot = next;
             syncLiveCountdown(next.progress || {}, Date.now());
@@ -2646,7 +2731,8 @@
           select.dataset.sig = desiredSig;
         }
 
-        if (state.trackingMode === "bound" && state.boundThreadId) select.value = "__bound__";
+        if (state.pinned && state.pinnedThreadId) select.value = state.pinnedThreadId;
+        else if (state.trackingMode === "bound" && state.boundThreadId) select.value = "__bound__";
         else if (state.trackingMode === "manual" && state.selectedThreadId) select.value = state.selectedThreadId;
         else select.value = "__active__";
 
@@ -2654,7 +2740,7 @@
         if (snapshot.thread?.title) {
           threadChip.hidden = false;
           threadChip.textContent = snapshot.thread.title;
-          threadChip.title = snapshot.thread.title;
+          threadChip.title = `${snapshot.thread.title}（点击切换对话）`;
         } else {
           threadChip.hidden = true;
         }
@@ -2915,6 +3001,7 @@
       $("#collapse-panel-btn").addEventListener("click", () => {
         if (state.pinned) {
           state.pinned = false;
+          state.pinnedThreadId = "";
           savePrefs({ pinned: false });
         }
         state.panelCollapsed = !state.panelCollapsed;
@@ -2928,21 +3015,39 @@
         if (state.pinned) {
           state.panelCollapsed = false;
           $("#panel-root").classList.remove("is-collapsed");
+          const curId = state.snapshot?.thread?.id || "";
+          state.pinnedThreadId = curId && !curId.startsWith("client-new-thread:") ? curId : "";
           savePrefs({ pinned: true });
         } else {
+          state.pinnedThreadId = "";
+          if (!state.boundThreadId && !state.hostClientThreadId) {
+            state.trackingMode = "active";
+            state.selectedThreadId = "";
+          }
           savePrefs({ pinned: false });
+          void fetchSnapshot();
         }
         syncPreferenceControls();
         scheduleSizeSync();
       });
 
       const menuPopover = $("#menu-popover");
+      $("#current-thread-chip").addEventListener("click", (e) => {
+        e.stopPropagation();
+        menuPopover.hidden = false;
+        $("#thread-select").focus();
+      });
       $("#menu-btn").addEventListener("click", (e) => {
         e.stopPropagation();
         menuPopover.hidden = !menuPopover.hidden;
       });
       document.addEventListener("click", (e) => {
-        if (!menuPopover.hidden && !menuPopover.contains(e.target) && e.target !== $("#menu-btn")) {
+        if (
+          !menuPopover.hidden &&
+          !menuPopover.contains(e.target) &&
+          e.target !== $("#menu-btn") &&
+          e.target !== $("#current-thread-chip")
+        ) {
           menuPopover.hidden = true;
         }
       });
@@ -2994,15 +3099,18 @@
         if (val === "__bound__") {
           state.trackingMode = "bound";
           state.selectedThreadId = state.boundThreadId || "";
+          state.pinnedThreadId = state.pinned ? state.selectedThreadId : "";
         } else if (val === "__active__") {
           state.trackingMode = "active";
           state.selectedThreadId = "";
+          state.pinnedThreadId = "";
         } else {
           state.trackingMode = "manual";
           state.selectedThreadId = val;
+          if (state.pinned) state.pinnedThreadId = val;
         }
         menuPopover.hidden = true;
-        void fetchSnapshot(getEffectiveThreadId(), { manual: true });
+        void fetchSnapshot(undefined, { manual: true });
       });
 
       $("#back-parent-btn").addEventListener("click", (e) => {
@@ -3034,12 +3142,18 @@
         if (!state.snapshot) void fetchSnapshot();
       });
 
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && state.autoRefresh) {
+          void fetchSnapshot();
+        }
+      });
+
       setInterval(() => {
-        if (state.autoRefresh) void fetchSnapshot();
+        if (state.autoRefresh && !document.hidden) void fetchSnapshot();
       }, 2000);
 
       setInterval(() => {
-        if (state.snapshot?.progress?.status === "running") render();
+        if (!document.hidden && state.snapshot?.progress?.status === "running") render();
       }, 1000);
     </script>
   </body>

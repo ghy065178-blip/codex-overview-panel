@@ -1,8 +1,8 @@
 {
   "name": "codex-overview-panel",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
-  "description": "Cross-platform Codex official plugin with an Antigravity-style Overview conversation panel: 10-state 3D morphing particle orb, 20-dot progress bar, steps, tool calls, Codex 5h/weekly quota, collapsible ETA/context/speed, and subagent monitor.",
+  "description": "Cross-platform Codex official plugin with an Antigravity-style Overview conversation panel: zero-token pure UI launch, 10-state 3D morphing particle orb, 20-dot progress bar, live ETA countdown, Codex 5h/weekly quota, collapsible context/speed, and subagent monitor.",
   "license": "MIT",
   "author": "ghy065178-blip",
   "homepage": "https://github.com/ghy065178-blip/codex-overview-panel#readme",
@@ -31,7 +31,6 @@
     "assets/",
     "public/",
     "scripts/",
-    "skills/",
     "src/",
     ".codex-plugin/",
     ".mcp.json",

@@ -1,8 +1,7 @@
 {
   "name": "codex-overview-panel",
-  "version": "1.1.0",
-  "description": "Antigravity-style Overview conversation panel for Codex Desktop.",
-  "skills": "./skills/",
+  "version": "1.2.0",
+  "description": "Zero-token Antigravity-style Overview conversation panel for Codex Desktop.",
   "mcpServers": "./.mcp.json",
   "author": {
     "name": "ghy065178-blip",
@@ -13,7 +12,7 @@
   "license": "MIT",
   "interface": {
     "displayName": "概览面板",
-    "shortDescription": "Antigravity 风格任务进度 10 态粒子球与 Codex 5h/周额度",
+    "shortDescription": "零 Token 纯 UI 伴随面板：10 态粒子球与 Codex 5h/周额度",
     "developerName": "ghy065178-blip",
     "category": "Developer Tools",
     "capabilities": [
@@ -22,9 +21,6 @@
     ],
     "brandColor": "#3B82F6",
     "logo": "./assets/icon.svg",
-    "composerIcon": "./assets/icon.svg",
-    "defaultPrompt": [
-      "打开概览面板"
-    ]
+    "composerIcon": "./assets/icon.svg"
   }
 }
