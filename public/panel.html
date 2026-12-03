@@ -24,14 +24,16 @@
         --accent-cyan: #38bdf8;
         --accent-green: #22c55e;
         --accent-amber: #f59e0b;
+        --accent-amber-soft: rgba(245, 158, 11, 0.16);
         --accent-red: #ef4444;
+        --accent-red-soft: rgba(239, 68, 68, 0.16);
         --accent-violet: #a78bfa;
         --ring-track: rgba(255, 255, 255, 0.12);
-        --dot-track-bg: rgba(255, 255, 255, 0.04);
-        --dot-fill-bg: rgba(255, 255, 255, 0.11);
-        --dot-color: rgba(255, 255, 255, 0.28);
-        --dot-color-lit: rgba(255, 255, 255, 0.78);
-        --dot-cursor: #f2f4f8;
+        --dot-track-bg: rgba(255, 255, 255, 0.035);
+        --dot-fill-bg: rgba(255, 255, 255, 0.13);
+        --dot-color: rgba(255, 255, 255, 0.22);
+        --dot-color-lit: rgba(255, 255, 255, 0.68);
+        --dot-cursor: rgba(242, 244, 248, 0.82);
         --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.52);
       }
 
@@ -52,10 +54,10 @@
         --accent-blue-text: #2563eb;
         --ring-track: rgba(15, 23, 42, 0.12);
         --dot-track-bg: rgba(15, 23, 42, 0.04);
-        --dot-fill-bg: rgba(59, 130, 246, 0.14);
-        --dot-color: rgba(15, 23, 42, 0.22);
-        --dot-color-lit: rgba(15, 23, 42, 0.72);
-        --dot-cursor: #2563eb;
+        --dot-fill-bg: rgba(15, 23, 42, 0.11);
+        --dot-color: rgba(15, 23, 42, 0.2);
+        --dot-color-lit: rgba(15, 23, 42, 0.68);
+        --dot-cursor: rgba(15, 23, 42, 0.65);
         --shadow-popover: 0 10px 28px rgba(15, 23, 42, 0.12);
       }
 
@@ -99,20 +101,28 @@
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
       }
 
-      /* Top Overview Header (Antigravity 1:1) */
+      /* Top Overview Header */
       .header-bar {
         padding: 10px 12px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 6px;
+      }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        flex: 1;
       }
 
       .overview-toggle-btn {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 4px 8px 4px 4px;
+        gap: 5px;
+        padding: 4px 6px 4px 4px;
         border: 0;
         border-radius: 8px;
         background: transparent;
@@ -121,6 +131,7 @@
         font-size: 13.5px;
         font-weight: 600;
         cursor: pointer;
+        flex-shrink: 0;
         transition: background 120ms ease, color 120ms ease;
       }
 
@@ -139,30 +150,56 @@
         transform: rotate(-90deg);
       }
 
-      .pin-state-tag {
+      .thread-chip {
         display: inline-flex;
         align-items: center;
-        padding: 1px 6px;
+        max-width: 110px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: var(--bg-inset);
+        border: 1px solid var(--border-pill);
+        color: var(--text-muted);
+        font-size: 10.5px;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .update-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border: 1px solid rgba(59, 130, 246, 0.35);
         border-radius: 999px;
         background: var(--accent-blue-soft);
         color: var(--accent-blue-text);
+        font: inherit;
         font-size: 10.5px;
         font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .update-chip:hover {
+        filter: brightness(1.08);
       }
 
       .header-actions {
         display: flex;
         align-items: center;
-        gap: 3px;
+        gap: 2px;
         position: relative;
+        flex-shrink: 0;
       }
 
       .icon-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
         padding: 0;
         border: 1px solid transparent;
         border-radius: 7px;
@@ -189,10 +226,14 @@
         border-color: rgba(59, 130, 246, 0.3);
       }
 
+      .icon-btn.spinning svg {
+        animation: spin 0.7s linear infinite;
+      }
+
       /* Settings Popover Menu */
       .menu-popover {
         position: absolute;
-        top: 34px;
+        top: 32px;
         right: 0;
         z-index: 40;
         width: 248px;
@@ -233,6 +274,7 @@
         color: var(--text-secondary);
         font-size: 10.5px;
         font-weight: 600;
+        flex-shrink: 0;
       }
 
       .menu-pill.on {
@@ -263,6 +305,72 @@
         font: inherit;
         font-size: 11.5px;
         outline: none;
+        cursor: pointer;
+      }
+
+      /* Update Banner */
+      .update-banner {
+        margin: 0 12px 10px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: var(--accent-blue-soft);
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        display: grid;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+
+      .update-banner-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .update-notes {
+        color: var(--text-secondary);
+        font-size: 11px;
+        line-height: 1.45;
+        max-height: 76px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+      }
+
+      .update-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .btn-primary-sm {
+        height: 25px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 7px;
+        background: var(--accent-blue);
+        color: #fff;
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn-primary-sm:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+
+      .btn-ghost-sm {
+        height: 25px;
+        padding: 0 9px;
+        border: 1px solid var(--border-pill);
+        border-radius: 7px;
+        background: var(--bg-card);
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 11.5px;
         cursor: pointer;
       }
 
@@ -379,6 +487,16 @@
         color: var(--accent-blue-text);
       }
 
+      .count-badge.warning {
+        background: var(--accent-amber-soft);
+        color: var(--accent-amber);
+      }
+
+      .count-badge.critical {
+        background: var(--accent-red-soft);
+        color: var(--accent-red);
+      }
+
       .section-head-right {
         display: inline-flex;
         align-items: center;
@@ -445,143 +563,198 @@
       .progress-hero-left {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         min-width: 0;
         flex: 1;
       }
 
       .orb-wrap {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: 999px;
+        border-radius: 9999px;
         user-select: none;
       }
 
       #orb-canvas {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
         display: block;
       }
 
+      .progress-heading {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
       .progress-headline {
-        font-size: 15.5px;
-        font-weight: 700;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.35;
         color: var(--text-primary);
-        letter-spacing: -0.01em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .progress-headline.warning {
+        color: var(--accent-amber);
+      }
+
+      .progress-subline {
+        font-size: 11.5px;
+        line-height: 1.35;
+        color: var(--text-muted);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
       .progress-pct {
-        font-size: 13.5px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--text-secondary);
         flex-shrink: 0;
         font-variant-numeric: tabular-nums;
       }
 
-      /* Antigravity 20-Dot Capsule Progress Bar */
-      .dot-capsule {
+      /* Antigravity 1:1 20-Dot Grid Progress Bar */
+      .pt-dot-progress {
         position: relative;
-        margin-top: 12px;
-        height: 18px;
-        padding: 0 8px;
-        border-radius: 999px;
+        margin-top: 9px;
+        width: 100%;
+        height: 14px;
+        border-radius: 7px;
+        overflow: hidden;
         background: var(--dot-track-bg);
         border: 1px solid var(--border-pill);
-        display: flex;
-        align-items: center;
-        overflow: hidden;
+        user-select: none;
+        pointer-events: none;
       }
 
-      .dot-capsule-fill {
+      .pt-dot-progress-fill {
         position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
+        inset: 0 auto 0 0;
         width: 0%;
+        border-radius: 6px 2px 2px 6px;
         background: var(--dot-fill-bg);
-        border-radius: 999px 0 0 999px;
-        transition: width 240ms ease;
+        transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
       }
 
-      .dot-capsule-cursor {
+      .pt-dot-progress-fill[data-full="true"] {
+        border-radius: inherit;
+      }
+
+      .pt-dot-progress[data-state="warning"] .pt-dot-progress-fill {
+        background: rgba(245, 158, 11, 0.2);
+      }
+
+      .pt-dot-progress[data-state="error"] .pt-dot-progress-fill {
+        background: rgba(239, 68, 68, 0.18);
+      }
+
+      .pt-dot-progress[data-state="stopped"] .pt-dot-progress-fill {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .pt-dot-progress-edge {
         position: absolute;
-        top: 3px;
-        bottom: 3px;
-        width: 2.5px;
-        border-radius: 999px;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 2px;
+        height: 62%;
+        border-radius: 1px;
         background: var(--dot-cursor);
-        transform: translateX(-1px);
-        transition: left 240ms ease, opacity 180ms ease;
-        opacity: 0;
-        z-index: 2;
+        transition: background-color 180ms ease;
       }
 
-      .dot-capsule-dots {
+      .pt-dot-progress[data-state="warning"] .pt-dot-progress-edge {
+        background: var(--accent-amber);
+      }
+
+      .pt-dot-progress[data-state="error"] .pt-dot-progress-edge {
+        background: var(--accent-red);
+      }
+
+      .pt-dot-progress-dots {
         position: relative;
-        z-index: 1;
-        width: 100%;
-        display: flex;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(20, 1fr);
         align-items: center;
-        justify-content: space-between;
+        justify-items: center;
+        width: 100%;
+        height: 100%;
       }
 
-      .dot-pip {
-        width: 3px;
-        height: 3px;
-        border-radius: 50%;
+      .pt-dot-progress-pip {
+        width: 2.5px;
+        height: 2.5px;
+        border-radius: 9999px;
         background: var(--dot-color);
-        transition: background 180ms ease;
+        transition: background-color 180ms ease;
       }
 
-      .dot-pip.lit {
+      .pt-dot-progress-pip[data-filled="true"] {
         background: var(--dot-color-lit);
       }
 
-      /* Step Checklist (Antigravity 1:1) */
+      .pt-dot-progress[data-state="warning"] .pt-dot-progress-pip[data-filled="true"] {
+        background: var(--accent-amber);
+      }
+
+      .pt-dot-progress[data-state="error"] .pt-dot-progress-pip[data-filled="true"] {
+        background: var(--accent-red);
+      }
+
+      /* Step Checklist */
       .steps-list {
-        margin: 10px 0 0;
+        margin: 9px 0 0;
         padding: 0;
         list-style: none;
         display: grid;
-        gap: 4px;
+        gap: 2px;
+        max-height: 184px;
+        overflow-y: auto;
       }
 
       .step-row {
         display: flex;
         align-items: center;
-        gap: 9px;
-        padding: 5px 8px;
-        border-radius: 10px;
-        font-size: 12.5px;
+        gap: 7px;
+        padding: 4px 6px;
+        border-radius: 6px;
+        font-size: 12px;
         color: var(--text-secondary);
-        transition: background 140ms ease, color 140ms ease;
+        min-width: 0;
       }
 
       .step-row.running {
         background: var(--bg-step-active);
         color: var(--text-primary);
-        font-weight: 600;
-        padding: 7px 9px;
+        font-weight: 500;
       }
 
       .step-row.complete {
-        color: var(--text-secondary);
-      }
-
-      .step-row.pending {
         color: var(--text-muted);
       }
 
+      .step-row.skipped {
+        color: var(--text-muted);
+        opacity: 0.72;
+        text-decoration: line-through;
+      }
+
       .step-icon {
-        width: 15px;
-        height: 15px;
+        width: 14px;
+        height: 14px;
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
@@ -589,6 +762,7 @@
       }
 
       .step-title {
+        flex: 1;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -605,29 +779,44 @@
         animation: spin 1s linear infinite;
       }
 
-      /* Bottom Tool Calls & Elapsed Row */
+      /* Bottom Meta Row: Tool Calls > & Live ETA + Elapsed */
       .progress-footer {
-        margin-top: 11px;
+        margin-top: 9px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        font-size: 12.5px;
-        color: var(--text-secondary);
+        font-size: 11.5px;
+        color: var(--text-muted);
         font-variant-numeric: tabular-nums;
+      }
+
+      .progress-times {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+
+      .eta-live-pill {
+        color: var(--accent-blue-text);
+        font-weight: 600;
       }
 
       .tool-calls-btn {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        padding: 2px 6px 2px 2px;
+        gap: 3px;
+        padding: 2px 6px;
+        margin-left: -6px;
         border: 0;
         border-radius: 6px;
         background: transparent;
-        color: var(--text-secondary);
+        color: var(--text-muted);
         font: inherit;
         cursor: pointer;
+        transition: background 120ms ease, color 120ms ease;
       }
 
       .tool-calls-btn:hover {
@@ -637,64 +826,122 @@
 
       .tool-calls-chevron {
         display: inline-flex;
-        transition: transform 150ms ease;
+        opacity: 0.75;
+        transition: transform 150ms ease, opacity 150ms ease;
+      }
+
+      .tool-calls-btn.open {
+        color: var(--text-primary);
       }
 
       .tool-calls-btn.open .tool-calls-chevron {
         transform: rotate(90deg);
+        opacity: 1;
       }
 
-      .tool-log {
-        margin-top: 8px;
-        padding: 6px;
-        border-radius: 9px;
-        background: var(--bg-inset);
-        border: 1px solid var(--border-pill);
-        display: grid;
-        gap: 4px;
-        max-height: 180px;
+      /* Antigravity Vertical Timeline Tool Trail */
+      .pt-trail {
+        position: relative;
+        margin-top: 7px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-height: 176px;
         overflow-y: auto;
       }
 
-      .tool-log-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 3px 5px;
-        border-radius: 6px;
-        font-size: 11.5px;
+      .pt-trail::before {
+        content: "";
+        position: absolute;
+        left: 9.5px;
+        top: 11px;
+        bottom: 11px;
+        width: 1px;
+        background: var(--border-divider);
+        pointer-events: none;
       }
 
-      .tool-log-left {
+      .pt-trail-node {
+        position: relative;
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
+        min-height: 24px;
+        padding: 2px 6px 2px 4px;
+        border-radius: 7px;
+        font-size: 12px;
         min-width: 0;
       }
 
-      .tool-log-name {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        color: var(--text-primary);
-        font-weight: 600;
-        flex-shrink: 0;
+      .pt-trail-node:hover {
+        background: var(--bg-inset);
       }
 
-      .tool-log-summary {
-        color: var(--text-muted);
+      .pt-trail-dot-wrap {
+        position: relative;
+        z-index: 1;
+        width: 12px;
+        height: 12px;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .pt-trail-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--text-muted);
+        box-shadow: 0 0 0 2.5px var(--bg-card);
+      }
+
+      .pt-trail-node[data-status="complete"] .pt-trail-dot {
+        background: var(--accent-green);
+      }
+
+      .pt-trail-node[data-status="running"] .pt-trail-dot {
+        background: var(--accent-blue);
+        box-shadow: 0 0 0 2.5px var(--bg-card), 0 0 0 5px rgba(59, 130, 246, 0.25);
+        animation: pt-beacon 1.6s ease-out infinite;
+      }
+
+      @keyframes pt-beacon {
+        0% {
+          box-shadow: 0 0 0 2.5px var(--bg-card), 0 0 0 2.5px rgba(59, 130, 246, 0.45);
+        }
+        75%,
+        100% {
+          box-shadow: 0 0 0 2.5px var(--bg-card), 0 0 0 7px transparent;
+        }
+      }
+
+      .pt-trail-label {
+        flex: 1;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        color: var(--text-secondary);
       }
 
-      .tool-log-dur {
-        color: var(--text-muted);
-        font-size: 10.5px;
-        flex-shrink: 0;
+      .pt-trail-node[data-status="running"] .pt-trail-label {
+        color: var(--text-primary);
+        font-weight: 500;
+      }
+
+      .pt-trail-dur {
+        flex: none;
+        font-size: 11px;
         font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
       }
 
-      /* Current Quota (Antigravity 1:1) */
+      .pt-trail-node[data-status="running"] .pt-trail-dur {
+        color: var(--accent-blue-text);
+      }
+
+      /* Current Quota */
       .quota-row {
         display: flex;
         align-items: center;
@@ -703,7 +950,7 @@
       }
 
       .quota-brand {
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 700;
         color: var(--text-primary);
       }
@@ -719,11 +966,11 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        min-width: 96px;
-        height: 30px;
-        padding: 0 10px 3px;
-        border-radius: 8px;
+        gap: 10px;
+        min-width: 88px;
+        height: 28px;
+        padding: 0 9px 3px;
+        border-radius: 7px;
         background: var(--bg-pill);
         border: 1px solid var(--border-pill);
         overflow: hidden;
@@ -731,13 +978,13 @@
       }
 
       .quota-pill-tag {
-        font-size: 11.5px;
+        font-size: 11px;
         color: var(--text-muted);
         font-weight: 500;
       }
 
       .quota-pill-val {
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 700;
         color: var(--text-primary);
       }
@@ -747,7 +994,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        height: 3px;
+        height: 2.5px;
         background: var(--ring-track);
       }
 
@@ -776,7 +1023,7 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* Collapsible Extended Metrics (ETA / Context / Speed) */
+      /* Collapsible Extended Metrics */
       .eta-strip {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1004,15 +1251,6 @@
         white-space: nowrap;
       }
 
-      .empty-hint {
-        padding: 7px 10px;
-        border-radius: 8px;
-        background: var(--bg-inset);
-        color: var(--text-muted);
-        font-size: 11.5px;
-        text-align: center;
-      }
-
       @media (max-width: 310px) {
         .dual-grid {
           grid-template-columns: 1fr;
@@ -1032,25 +1270,48 @@
   </head>
   <body>
     <main class="panel" id="panel-root">
-      <!-- Top Header -->
+      <!-- Top Header with Aligned Toolbar (Refresh, Theme, Dock, Pin, Menu) -->
       <header class="header-bar">
-        <button class="overview-toggle-btn" id="collapse-panel-btn" type="button" title="点击收缩或展开概览面板">
-          <span>概览</span>
-          <span class="pin-state-tag" id="pin-state-tag" hidden>已固定</span>
-          <span class="overview-chevron" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </span>
-        </button>
+        <div class="header-left">
+          <button class="overview-toggle-btn" id="collapse-panel-btn" type="button" title="点击收缩或展开概览面板">
+            <span>概览</span>
+            <span class="overview-chevron" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </span>
+          </button>
+          <span class="thread-chip" id="current-thread-chip" hidden></span>
+          <button class="update-chip" id="update-chip" type="button" hidden title="发现新版本，点击查看详情">
+            <span id="update-chip-text">新版本</span>
+          </button>
+        </div>
 
         <div class="header-actions">
+          <button class="icon-btn" id="refresh-btn" type="button" title="立即刷新数据">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+
+          <button class="icon-btn" id="theme-btn" type="button" title="切换深色 / 浅色主题">
+            <svg id="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+            </svg>
+            <svg id="theme-icon-moon" width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
           <button class="icon-btn" id="dock-btn" type="button" title="停靠到右侧侧边栏 / 切回对话内">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="4" width="18" height="16" rx="2" />
               <line x1="15" y1="4" x2="15" y2="20" />
             </svg>
           </button>
+
           <button class="icon-btn" id="pin-btn" type="button" title="固定 / 取消固定概览面板（固定后锁定展开与当前会话）">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 17v5" />
@@ -1079,26 +1340,36 @@
               <span>2 秒自动刷新</span>
               <span class="menu-pill on" id="auto-pill">开</span>
             </button>
-            <button class="menu-item" id="toggle-theme-btn" type="button">
-              <span>界面主题</span>
-              <span class="menu-pill" id="theme-pill">深色</span>
-            </button>
-            <button class="menu-item" id="refresh-now-btn" type="button">
-              <span>立即刷新数据</span>
-              <span class="menu-pill">刷新</span>
+            <button class="menu-item" id="check-update-btn" type="button">
+              <span>检查新版本更新</span>
+              <span class="menu-pill" id="version-pill">v1.1.0</span>
             </button>
             <div class="menu-divider"></div>
             <div class="menu-select-label">监控会话</div>
             <select class="thread-select" id="thread-select" aria-label="选择监控的 Codex 会话">
-              <option value="">自动追踪最新会话</option>
+              <option value="__active__">跟随前台活跃会话</option>
             </select>
           </div>
         </div>
       </header>
 
+      <!-- Release Update Banner -->
+      <div class="update-banner" id="update-banner" hidden>
+        <div class="update-banner-head">
+          <span id="update-banner-title">发现新版本</span>
+          <span id="update-banner-ver" class="section-meta"></span>
+        </div>
+        <div class="update-notes" id="update-notes" hidden></div>
+        <div class="update-actions">
+          <button class="btn-primary-sm" id="apply-update-btn" type="button">一键更新</button>
+          <button class="btn-ghost-sm" id="dismiss-update-btn" type="button">稍后</button>
+        </div>
+      </div>
+
       <!-- Collapsed Summary Strip -->
       <div class="collapsed-strip" id="collapsed-strip">
         <span class="mini-chip"><strong id="mini-headline">加载中</strong> <span id="mini-elapsed">0:00</span></span>
+        <span class="mini-chip" id="mini-eta-chip" hidden>剩余 <strong id="mini-eta">--</strong></span>
         <span class="mini-chip">5h <strong id="mini-q5h">--</strong></span>
         <span class="mini-chip">周 <strong id="mini-qweek">--</strong></span>
       </div>
@@ -1148,24 +1419,28 @@
             <div class="progress-hero">
               <div class="progress-hero-left">
                 <div class="orb-wrap" id="orb-wrap" title="悬停可微倾斜 3D 粒子球">
-                  <canvas id="orb-canvas" width="88" height="88"></canvas>
+                  <canvas id="orb-canvas" width="80" height="80"></canvas>
                 </div>
-                <div class="progress-headline" id="progress-headline">等待任务</div>
+                <div class="progress-heading">
+                  <div class="progress-headline" id="progress-headline">等待任务</div>
+                  <div class="progress-subline" id="progress-subline" hidden></div>
+                </div>
               </div>
               <div class="progress-pct" id="progress-pct">0%</div>
             </div>
 
-            <!-- 20-Dot Capsule Progress Bar -->
-            <div class="dot-capsule" id="dot-capsule">
-              <div class="dot-capsule-fill" id="dot-capsule-fill"></div>
-              <div class="dot-capsule-cursor" id="dot-capsule-cursor"></div>
-              <div class="dot-capsule-dots" id="dot-capsule-dots"></div>
+            <!-- 1:1 Antigravity 20-Dot Grid Progress Bar -->
+            <div class="pt-dot-progress" id="dot-progress" data-state="running" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="pt-dot-progress-fill" id="dot-progress-fill">
+                <span class="pt-dot-progress-edge" id="dot-progress-edge"></span>
+              </span>
+              <span class="pt-dot-progress-dots" id="dot-progress-dots"></span>
             </div>
 
             <!-- Step Checklist -->
             <ul class="steps-list" id="steps-list" hidden></ul>
 
-            <!-- Bottom Meta Row: Tool Calls > & Elapsed -->
+            <!-- Bottom Meta Row: Tool Calls > & Live ETA + Elapsed -->
             <div class="progress-footer">
               <button class="tool-calls-btn" id="tool-calls-btn" type="button">
                 <span id="tool-calls-text">工具调用 0</span>
@@ -1175,10 +1450,13 @@
                   </svg>
                 </span>
               </button>
-              <span id="elapsed-text">用时 0:00</span>
+              <div class="progress-times">
+                <span class="eta-live-pill" id="eta-live-pill" hidden>预计剩余 --</span>
+                <span id="elapsed-text">用时 0:00</span>
+              </div>
             </div>
 
-            <div class="tool-log" id="tool-log" hidden></div>
+            <div class="pt-trail" id="tool-log" hidden></div>
           </div>
         </section>
 
@@ -1330,9 +1608,7 @@
             </span>
           </button>
           <div class="section-content">
-            <div class="subagent-list" id="subagent-list">
-              <div class="empty-hint">当前会话未派生子智能体</div>
-            </div>
+            <div class="subagent-list" id="subagent-list"></div>
           </div>
         </section>
       </div>
@@ -1340,7 +1616,7 @@
 
     <script type="module">
       const $ = (sel) => document.querySelector(sel);
-      const STORAGE_KEY = "codex-overview-panel:prefs:v1";
+      const STORAGE_KEY = "codex-overview-panel:prefs:v2";
 
       function loadPrefs() {
         try {
@@ -1363,13 +1639,18 @@
 
       const state = {
         snapshot: null,
-        selectedThreadId: prefs.pinned ? prefs.pinnedThreadId || "" : "",
+        boundThreadId: null,
+        trackingMode: "active", // "bound" | "active" | "manual"
+        selectedThreadId: "",
         pinned: Boolean(prefs.pinned),
         panelCollapsed: false,
         showExtended: prefs.showExtended !== false,
         animateOrb: prefs.animateOrb !== false,
         autoRefresh: prefs.autoRefresh !== false,
         toolLogOpen: false,
+        updateBannerOpen: false,
+        updateDismissedVersion: "",
+        updateApplying: false,
         themeOverride: prefs.themeOverride || null,
         displayMode: "inline",
         availableDisplayModes: [],
@@ -1377,11 +1658,21 @@
         refreshInFlight: false,
       };
 
-      // Build 20 dots inside Antigravity capsule bar
-      const dotsWrap = $("#dot-capsule-dots");
-      for (let i = 0; i < 20; i++) {
+      // Live monotonic countdown state
+      const countdown = {
+        turnId: null,
+        targetEndMs: null,
+        phase: "",
+        totalSteps: 0,
+        maxPct: 0,
+      };
+
+      // Build 20 dots inside Antigravity progress bar
+      const dotsWrap = $("#dot-progress-dots");
+      const DOT_COUNT = 20;
+      for (let i = 0; i < DOT_COUNT; i++) {
         const dot = document.createElement("span");
-        dot.className = "dot-pip";
+        dot.className = "pt-dot-progress-pip";
         dotsWrap.appendChild(dot);
       }
 
@@ -1393,17 +1684,16 @@
           else resolved = "dark";
         }
         document.documentElement.dataset.theme = resolved;
-        $("#theme-pill").textContent = resolved === "dark" ? "深色" : "浅色";
+        $("#theme-icon-sun").hidden = resolved !== "dark";
+        $("#theme-icon-moon").hidden = resolved === "dark";
       }
       applyTheme(window.openai?.theme);
 
       // ================================================================
       // 128-Particle 10-State 3D Morphing Orb Engine (Antigravity 1:1)
-      // Modes: connecting | solving | searching | working | composing |
-      //        breathing | complete | stopped | error | idle
       // ================================================================
       const ORB_N = 128;
-      const ORB_SIZE = 44;
+      const ORB_SIZE = 40;
       const ORB_SEEDS = (() => {
         const out = [];
         const ga = Math.PI * (3 - Math.sqrt(5));
@@ -1527,7 +1817,6 @@
           const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + s.h3 * 6.283);
           return { x, y, z, a: 0.34 + pulse * 0.62, r: 0.6 + pulse * 0.34 };
         }
-        // connecting (constellation nodes + faint dust)
         if (i < 26) {
           const phi = s.nodePhi + Math.sin(t * (0.24 + s.h1 * 0.3) + s.h2 * 6.283) * 0.22;
           const th = s.nodeTh + t * (0.28 + s.h3 * 0.26);
@@ -1541,73 +1830,47 @@
       const orbCanvas = $("#orb-canvas");
       const orbCtx = orbCanvas.getContext("2d");
       const orbWrap = $("#orb-wrap");
-
-      function setupOrbDpr() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
-        orbCanvas.width = Math.round(ORB_SIZE * dpr);
-        orbCanvas.height = Math.round(ORB_SIZE * dpr);
-        orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      setupOrbDpr();
+      const orbDpr = Math.min(3, Math.max(2, Number(window.devicePixelRatio) || 2));
+      orbCanvas.width = Math.round(ORB_SIZE * orbDpr);
+      orbCanvas.height = Math.round(ORB_SIZE * orbDpr);
 
       const orb = {
         mode: "idle",
         t: 1.2,
+        isAnimated: false,
         particles: Array.from({ length: ORB_N }, (_, i) => orbParticleTarget("idle", i, 1.2)),
         channels: { edge: 0, check: 0, stop: 0, err: 0 },
         tiltX: 0,
         tiltY: 0,
         targetTiltX: 0,
         targetTiltY: 0,
-        lastFrameTs: performance.now(),
+        rafId: 0,
+        lastFrameTs: 0,
       };
 
-      orbWrap.addEventListener("pointermove", (e) => {
-        const rect = orbWrap.getBoundingClientRect();
-        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-        orb.targetTiltY = nx * 0.38;
-        orb.targetTiltX = -ny * 0.38;
-      });
-      orbWrap.addEventListener("pointerleave", () => {
-        orb.targetTiltX = 0;
-        orb.targetTiltY = 0;
-      });
+      function isOrbAnimatedMode(mode) {
+        return (
+          mode === "solving" ||
+          mode === "searching" ||
+          mode === "working" ||
+          mode === "composing" ||
+          mode === "connecting" ||
+          mode === "breathing"
+        );
+      }
 
-      function drawMorphOrb(now) {
-        const dt = Math.min(0.05, Math.max(0.001, (now - orb.lastFrameTs) / 1000));
-        orb.lastFrameTs = now;
-        if (state.animateOrb) orb.t += dt;
-
-        const lerpRate = 1 - Math.exp(-dt * 8.5);
-        for (let i = 0; i < ORB_N; i++) {
-          const target = orbParticleTarget(orb.mode, i, orb.t);
-          const p = orb.particles[i];
-          p.x += (target.x - p.x) * lerpRate;
-          p.y += (target.y - p.y) * lerpRate;
-          p.z += (target.z - p.z) * lerpRate;
-          p.a += (target.a - p.a) * lerpRate;
-          p.r += (target.r - p.r) * lerpRate;
-        }
-
-        const chRate = 1 - Math.exp(-dt * 9.5);
-        orb.channels.edge += ((orb.mode === "connecting" ? 1 : 0) - orb.channels.edge) * chRate;
-        orb.channels.check += ((orb.mode === "complete" ? 1 : 0) - orb.channels.check) * chRate;
-        orb.channels.stop += ((orb.mode === "stopped" ? 1 : 0) - orb.channels.stop) * chRate;
-        orb.channels.err += ((orb.mode === "error" ? 1 : 0) - orb.channels.err) * chRate;
-        orb.tiltX += (orb.targetTiltX - orb.tiltX) * chRate;
-        orb.tiltY += (orb.targetTiltY - orb.tiltY) * chRate;
-
+      function drawOrbFrame() {
         const isDark = document.documentElement.dataset.theme !== "light";
         const mono = isDark ? [244, 244, 246] : [24, 24, 27];
         const rgba = (a) => `rgba(${mono[0]},${mono[1]},${mono[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
-
         const cx = ORB_SIZE / 2;
         const cy = ORB_SIZE / 2;
         const R = ORB_SIZE * 0.39;
         const fov = 3.4;
         const unit = ORB_SIZE / 44;
 
+        orbCtx.save();
+        orbCtx.setTransform(orbDpr, 0, 0, orbDpr, 0, 0);
         orbCtx.clearRect(0, 0, ORB_SIZE, ORB_SIZE);
 
         const projected = new Array(ORB_N);
@@ -1618,7 +1881,6 @@
           projected[i] = { sx: cx + rx * R * s, sy: cy + ry * R * s, z: rz, s, d: (rz + 1) * 0.5, a: p.a, r: p.r };
         }
 
-        // Constellation edges + traveling signal pulses
         if (orb.channels.edge > 0.01) {
           orbCtx.lineWidth = Math.max(0.55, unit * 0.6);
           const nodeCount = 26;
@@ -1651,7 +1913,6 @@
           }
         }
 
-        // Depth-sorted particles
         projected.sort((a, b) => a.z - b.z);
         for (const p of projected) {
           if (p.a < 0.015) continue;
@@ -1662,7 +1923,6 @@
           orbCtx.fill();
         }
 
-        // Terminal center glyphs (check / stop / error)
         if (orb.channels.check > 0.02 || orb.channels.stop > 0.02 || orb.channels.err > 0.02) {
           orbCtx.save();
           orbCtx.lineCap = "round";
@@ -1697,10 +1957,113 @@
           }
           orbCtx.restore();
         }
-
-        requestAnimationFrame(drawMorphOrb);
+        orbCtx.restore();
       }
-      requestAnimationFrame(drawMorphOrb);
+
+      function snapOrbToTarget() {
+        for (let i = 0; i < ORB_N; i++) orb.particles[i] = orbParticleTarget(orb.mode, i, orb.t);
+        orb.channels.edge = orb.mode === "connecting" ? 1 : 0;
+        orb.channels.check = orb.mode === "complete" ? 1 : 0;
+        orb.channels.stop = orb.mode === "stopped" ? 1 : 0;
+        orb.channels.err = orb.mode === "error" ? 1 : 0;
+        drawOrbFrame();
+      }
+
+      function pauseOrb() {
+        if (orb.rafId) cancelAnimationFrame(orb.rafId);
+        orb.rafId = 0;
+        orb.lastFrameTs = 0;
+      }
+
+      function stepOrb(now) {
+        if (document.hidden) {
+          pauseOrb();
+          return;
+        }
+        const dt = orb.lastFrameTs ? Math.min(0.05, Math.max(0.001, (now - orb.lastFrameTs) / 1000)) : 0.016;
+        orb.lastFrameTs = now;
+        if (orb.isAnimated && state.animateOrb) orb.t += dt;
+
+        const k = 1 - Math.exp(-dt * 6.2);
+        orb.tiltX += (orb.targetTiltX - orb.tiltX) * Math.min(1, dt * 10);
+        orb.tiltY += (orb.targetTiltY - orb.tiltY) * Math.min(1, dt * 10);
+
+        let maxDelta = 0;
+        for (let i = 0; i < ORB_N; i++) {
+          const p = orb.particles[i];
+          const tg = orbParticleTarget(orb.mode, i, orb.t);
+          const dx = tg.x - p.x;
+          const dy = tg.y - p.y;
+          const dz = tg.z - p.z;
+          const da = tg.a - p.a;
+          const dr = tg.r - p.r;
+          p.x += dx * k;
+          p.y += dy * k;
+          p.z += dz * k;
+          p.a += da * k;
+          p.r += dr * k;
+          const d = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) + Math.abs(da);
+          if (d > maxDelta) maxDelta = d;
+        }
+
+        const chTargets = {
+          edge: orb.mode === "connecting" ? 1 : 0,
+          check: orb.mode === "complete" ? 1 : 0,
+          stop: orb.mode === "stopped" ? 1 : 0,
+          err: orb.mode === "error" ? 1 : 0,
+        };
+        for (const key of ["edge", "check", "stop", "err"]) {
+          const diff = chTargets[key] - orb.channels[key];
+          orb.channels[key] += diff * k;
+          if (Math.abs(diff) > maxDelta) maxDelta = Math.abs(diff);
+        }
+
+        drawOrbFrame();
+        if ((!orb.isAnimated || !state.animateOrb) && maxDelta < 0.004 && Math.abs(orb.tiltX) < 0.002 && Math.abs(orb.tiltY) < 0.002) {
+          snapOrbToTarget();
+          orb.rafId = 0;
+          orb.lastFrameTs = 0;
+          return;
+        }
+        orb.rafId = requestAnimationFrame(stepOrb);
+      }
+
+      function wakeOrb() {
+        if (document.hidden) {
+          pauseOrb();
+          return;
+        }
+        if (!orb.rafId) orb.rafId = requestAnimationFrame(stepOrb);
+      }
+
+      function setOrbMode(nextMode) {
+        const prevMode = orb.mode;
+        orb.mode = nextMode;
+        orb.isAnimated = state.animateOrb && isOrbAnimatedMode(nextMode);
+        if (!orb.isAnimated) {
+          orb.targetTiltX = 0;
+          orb.targetTiltY = 0;
+        }
+        if (prevMode !== nextMode || orb.isAnimated) wakeOrb();
+      }
+
+      document.addEventListener("visibilitychange", wakeOrb);
+      window.addEventListener("focus", wakeOrb);
+
+      orbWrap.addEventListener("pointermove", (e) => {
+        if (!orb.isAnimated) return;
+        const rect = orbWrap.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+        orb.targetTiltY = nx * 0.28;
+        orb.targetTiltX = -ny * 0.28;
+      });
+      orbWrap.addEventListener("pointerleave", () => {
+        orb.targetTiltX = 0;
+        orb.targetTiltY = 0;
+      });
+      snapOrbToTarget();
 
       const MODE_TIPS = {
         connecting: "协作连接",
@@ -1711,8 +2074,8 @@
         breathing: "等待确认",
         complete: "已完成",
         stopped: "已停止",
-        error: "出错",
-        idle: "空闲",
+        error: "执行异常",
+        idle: "空闲待命",
       };
 
       // ---- Formatters ----
@@ -1753,6 +2116,44 @@
         return `${Math.max(1, mins)}分钟后`;
       }
 
+      // ---- Monotonic Live ETA Countdown Sync ----
+      function syncLiveCountdown(prog, nowMs) {
+        if (prog.status !== "running" || typeof prog.etaMs !== "number") {
+          countdown.turnId = prog.turnId || null;
+          countdown.targetEndMs = null;
+          countdown.maxPct = prog.status === "complete" ? 100 : 0;
+          return;
+        }
+        const rawPct = Math.round(prog.progressPercent || 0);
+        const candEndMs = nowMs + prog.etaMs;
+
+        if (countdown.turnId !== prog.turnId || countdown.targetEndMs === null) {
+          countdown.turnId = prog.turnId;
+          countdown.targetEndMs = candEndMs;
+          countdown.phase = prog.phase || "";
+          countdown.totalSteps = prog.totalSteps || 0;
+          countdown.maxPct = rawPct;
+          return;
+        }
+
+        if (prog.totalSteps > countdown.totalSteps) {
+          countdown.maxPct = rawPct;
+        } else {
+          countdown.maxPct = Math.max(countdown.maxPct, rawPct);
+        }
+
+        if (prog.phase !== countdown.phase || prog.totalSteps !== countdown.totalSteps) {
+          countdown.targetEndMs = Math.round(countdown.targetEndMs * 0.45 + candEndMs * 0.55);
+        } else if (candEndMs < countdown.targetEndMs) {
+          countdown.targetEndMs = Math.round(countdown.targetEndMs * 0.7 + candEndMs * 0.3);
+        } else if (countdown.targetEndMs - nowMs <= 3500) {
+          countdown.targetEndMs = nowMs + Math.min(20_000, Math.max(6_000, prog.etaMs));
+        }
+
+        countdown.phase = prog.phase || "";
+        countdown.totalSteps = prog.totalSteps || 0;
+      }
+
       // ---- MCP Apps JSON-RPC Bridge ----
       let rpcId = 0;
       const pendingRpc = new Map();
@@ -1784,6 +2185,21 @@
         });
       }
 
+      function applyIncomingToolResult(sc) {
+        if (!sc) return;
+        const incomingBoundId = sc.boundThreadId || sc.thread?.id || null;
+        if (incomingBoundId && (!state.boundThreadId || sc.boundThreadId)) {
+          state.boundThreadId = incomingBoundId;
+          if (state.trackingMode !== "manual") {
+            state.trackingMode = "bound";
+            state.selectedThreadId = incomingBoundId;
+          }
+        }
+        state.snapshot = sc;
+        syncLiveCountdown(sc.progress || {}, Date.now());
+        render();
+      }
+
       window.addEventListener(
         "message",
         (event) => {
@@ -1801,11 +2217,7 @@
           }
 
           if (msg.method === "ui/notifications/tool-result") {
-            const sc = msg.params?.structuredContent;
-            if (sc) {
-              state.snapshot = sc;
-              render();
-            }
+            applyIncomingToolResult(msg.params?.structuredContent);
           } else if (msg.method === "ui/notifications/host-context-changed") {
             if (msg.params?.theme) applyTheme(msg.params.theme);
             if (msg.params?.displayMode) {
@@ -1831,7 +2243,7 @@
             if (res?.mode) state.displayMode = res.mode;
           }
         } catch {
-          // host may keep inline if user-gesture is required; user can also click dock button
+          // host may keep inline if user-gesture is required
         }
         $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
       }
@@ -1851,7 +2263,7 @@
             state.displayMode = res?.mode || nextMode;
           }
         } catch {
-          // ignore if host declines
+          // ignore
         }
         $("#dock-btn").classList.toggle("active", state.displayMode !== "inline");
       }
@@ -1860,8 +2272,7 @@
         applyTheme(window.openai?.theme);
         if (window.openai?.displayMode) state.displayMode = window.openai.displayMode;
         if (window.openai?.toolOutput) {
-          state.snapshot = window.openai.toolOutput;
-          render();
+          applyIncomingToolResult(window.openai.toolOutput);
         }
         if (!inIframe) {
           state.bridgeMode = "preview-http";
@@ -1887,7 +2298,6 @@
           rpcNotify("ui/notifications/initialized", {});
           state.bridgeMode = "mcp-apps";
 
-          // Automatically dock into the right-hand side panel instead of staying inline in the chat bubble
           if (state.displayMode === "inline") {
             void requestPreferredSideMode();
           } else {
@@ -1901,9 +2311,17 @@
         }
       }
 
-      async function fetchSnapshot(threadId = state.selectedThreadId) {
+      function getEffectiveThreadId() {
+        if (state.trackingMode === "bound" && state.boundThreadId) return state.boundThreadId;
+        if (state.trackingMode === "manual" && state.selectedThreadId) return state.selectedThreadId;
+        return "";
+      }
+
+      async function fetchSnapshot(explicitThreadId, { manual = false } = {}) {
         if (state.refreshInFlight) return;
         state.refreshInFlight = true;
+        if (manual) $("#refresh-btn").classList.add("spinning");
+        const threadId = explicitThreadId !== undefined ? explicitThreadId : getEffectiveThreadId();
         try {
           if (bridgeReadyPromise) await bridgeReadyPromise;
           let next = null;
@@ -1925,35 +2343,101 @@
             if (resp.ok) next = await resp.json();
           }
           if (next) {
+            if (!state.boundThreadId && next.thread?.id && state.trackingMode === "active") {
+              state.boundThreadId = next.thread.id;
+            }
             state.snapshot = next;
+            syncLiveCountdown(next.progress || {}, Date.now());
             render();
           }
         } catch (err) {
           console.error("Failed to fetch Codex overview snapshot:", err);
         } finally {
           state.refreshInFlight = false;
+          $("#refresh-btn").classList.remove("spinning");
+        }
+      }
+
+      async function triggerCheckUpdate() {
+        $("#version-pill").textContent = "检测中...";
+        try {
+          if (bridgeReadyPromise) await bridgeReadyPromise;
+          let update = null;
+          if (state.bridgeMode === "mcp-apps") {
+            const res = await rpcRequest("tools/call", { name: "codex_overview_check_update", arguments: { force: true } }, 7000);
+            update = res?.structuredContent?.update ?? null;
+          } else if (state.bridgeMode === "window-openai" && window.openai?.callTool) {
+            const res = await window.openai.callTool("codex_overview_check_update", { force: true });
+            update = res?.structuredContent?.update ?? res?.update ?? null;
+          } else {
+            const resp = await fetch("/api/check-update?force=1", { cache: "no-store" });
+            if (resp.ok) update = (await resp.json()).update ?? null;
+          }
+          if (update && state.snapshot) {
+            state.snapshot.update = update;
+            if (update.hasUpdate) state.updateBannerOpen = true;
+            render();
+          }
+        } catch {
+          $("#version-pill").textContent = "检测失败";
+        }
+      }
+
+      async function triggerApplyUpdate() {
+        if (state.updateApplying) return;
+        state.updateApplying = true;
+        const btn = $("#apply-update-btn");
+        btn.disabled = true;
+        btn.textContent = "更新中...";
+        try {
+          if (bridgeReadyPromise) await bridgeReadyPromise;
+          let result = null;
+          if (state.bridgeMode === "mcp-apps") {
+            const res = await rpcRequest("tools/call", { name: "codex_overview_apply_update", arguments: {} }, 60_000);
+            result = res?.structuredContent ?? null;
+          } else if (state.bridgeMode === "window-openai" && window.openai?.callTool) {
+            const res = await window.openai.callTool("codex_overview_apply_update", {});
+            result = res?.structuredContent ?? res ?? null;
+          } else {
+            const resp = await fetch("/api/apply-update", { method: "POST" });
+            if (resp.ok) result = await resp.json();
+          }
+          if (result?.message) {
+            $("#update-notes").hidden = false;
+            $("#update-notes").textContent = result.message;
+          }
+          btn.textContent = result?.ok ? "已更新，请重启 Codex" : "更新失败";
+          btn.disabled = Boolean(result?.ok);
+        } catch {
+          btn.textContent = "更新失败，请重试";
+          btn.disabled = false;
+        } finally {
+          state.updateApplying = false;
         }
       }
 
       // ---- Renderers ----
-      function renderCapsuleBar(percent, status) {
-        const clamped = Math.min(100, Math.max(0, percent || 0));
-        $("#dot-capsule-fill").style.width = `${clamped}%`;
-        const cursor = $("#dot-capsule-cursor");
-        if (status === "running" && clamped > 0 && clamped < 100) {
-          cursor.style.left = `${clamped}%`;
-          cursor.style.opacity = "1";
-        } else {
-          cursor.style.opacity = "0";
-        }
-        const litCount = Math.round((clamped / 100) * 20);
+      function renderDotProgress(percent, barState) {
+        const p = Math.max(0, Math.min(100, Number(percent) || 0));
+        const root = $("#dot-progress");
+        const fill = $("#dot-progress-fill");
+        const edge = $("#dot-progress-edge");
+
+        root.dataset.state = barState;
+        root.setAttribute("aria-valuenow", String(p));
+        fill.style.width = `${p}%`;
+        if (p === 100) fill.dataset.full = "true";
+        else delete fill.dataset.full;
+        edge.hidden = p <= 0 || p >= 100;
+
         const pips = dotsWrap.children;
-        for (let i = 0; i < pips.length; i++) {
-          pips[i].classList.toggle("lit", i < litCount);
+        for (let i = 0; i < DOT_COUNT; i++) {
+          const filled = p === 100 || (p > 0 && ((i + 0.5) / DOT_COUNT) * 100 <= p);
+          pips[i].dataset.filled = filled ? "true" : "false";
         }
       }
 
-      function renderSteps(steps) {
+      function renderSteps(steps, isLive) {
         const listEl = $("#steps-list");
         if (!Array.isArray(steps) || steps.length === 0) {
           listEl.hidden = true;
@@ -1969,9 +2453,11 @@
           if (step.status === "complete") {
             icon.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" opacity="0.55"/><polyline points="8.5 12.2 11 14.6 15.8 9.6"/></svg>`;
           } else if (step.status === "running") {
-            icon.innerHTML = `<svg class="mini-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+            icon.innerHTML = isLive
+              ? `<svg class="mini-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`
+              : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="6" x2="14" y2="18"/></svg>`;
           } else {
-            icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" opacity="0.45"><circle cx="12" cy="12" r="8.5"/></svg>`;
+            icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" opacity="0.5"><circle cx="12" cy="12" r="8.5"/></svg>`;
           }
           const title = document.createElement("span");
           title.className = "step-title";
@@ -1992,20 +2478,26 @@
         logEl.innerHTML = "";
         for (const item of [...tools].reverse()) {
           const row = document.createElement("div");
-          row.className = "tool-log-row";
-          const left = document.createElement("div");
-          left.className = "tool-log-left";
-          const name = document.createElement("span");
-          name.className = "tool-log-name";
-          name.textContent = item.name;
-          const summary = document.createElement("span");
-          summary.className = "tool-log-summary";
-          summary.textContent = item.summary !== item.name ? item.summary : "";
-          left.append(name, summary);
+          row.className = "pt-trail-node";
+          row.dataset.status = item.status === "running" ? "running" : "complete";
+          row.title = item.summary || item.name;
+
+          const dotWrap = document.createElement("span");
+          dotWrap.className = "pt-trail-dot-wrap";
+          const dot = document.createElement("span");
+          dot.className = "pt-trail-dot";
+          dotWrap.appendChild(dot);
+
+          const label = document.createElement("span");
+          label.className = "pt-trail-label";
+          label.textContent =
+            item.summary && item.summary !== item.name ? `${item.name} ${item.summary}` : item.name;
+
           const dur = document.createElement("span");
-          dur.className = "tool-log-dur";
-          dur.textContent = item.status === "running" ? "运行中" : formatStepDur(item.durationMs);
-          row.append(left, dur);
+          dur.className = "pt-trail-dur";
+          dur.textContent = item.status === "running" ? "执行中" : formatStepDur(item.durationMs);
+
+          row.append(dotWrap, label, dur);
           logEl.appendChild(row);
         }
       }
@@ -2097,6 +2589,7 @@
           btn.type = "button";
           btn.className = "subagent-row";
           btn.addEventListener("click", () => {
+            state.trackingMode = "manual";
             state.selectedThreadId = sub.id;
             fetchSnapshot(sub.id);
           });
@@ -2127,13 +2620,23 @@
       function renderThreadSelector(snapshot) {
         const select = $("#thread-select");
         const recent = snapshot.recentThreads || [];
-        const desiredSig = recent.map((t) => `${t.id}:${t.title}`).join("|");
+        const boundItem = recent.find((t) => t.id === state.boundThreadId);
+        const boundLabel = boundItem?.title || (state.boundThreadId === snapshot.thread?.id ? snapshot.thread?.title : "") || "当前对话";
+        const desiredSig = `${state.boundThreadId || ""}|${boundLabel}|` + recent.map((t) => `${t.id}:${t.title}`).join("|");
+
         if (select.dataset.sig !== desiredSig || select.options.length <= 1) {
           select.innerHTML = "";
-          const autoOpt = document.createElement("option");
-          autoOpt.value = "";
-          autoOpt.textContent = "自动追踪最新会话";
-          select.appendChild(autoOpt);
+          if (state.boundThreadId) {
+            const bOpt = document.createElement("option");
+            bOpt.value = "__bound__";
+            bOpt.textContent = `本对话专属 (${boundLabel})`;
+            select.appendChild(bOpt);
+          }
+          const activeOpt = document.createElement("option");
+          activeOpt.value = "__active__";
+          activeOpt.textContent = "跟随前台活跃会话";
+          select.appendChild(activeOpt);
+
           for (const item of recent) {
             const opt = document.createElement("option");
             opt.value = item.id;
@@ -2142,7 +2645,19 @@
           }
           select.dataset.sig = desiredSig;
         }
-        select.value = state.selectedThreadId || "";
+
+        if (state.trackingMode === "bound" && state.boundThreadId) select.value = "__bound__";
+        else if (state.trackingMode === "manual" && state.selectedThreadId) select.value = state.selectedThreadId;
+        else select.value = "__active__";
+
+        const threadChip = $("#current-thread-chip");
+        if (snapshot.thread?.title) {
+          threadChip.hidden = false;
+          threadChip.textContent = snapshot.thread.title;
+          threadChip.title = snapshot.thread.title;
+        } else {
+          threadChip.hidden = true;
+        }
 
         const backBar = $("#back-bar");
         if (snapshot.thread?.parentThreadId) {
@@ -2153,9 +2668,39 @@
         }
       }
 
+      function renderUpdateUi(update) {
+        if (!update) return;
+        const verPill = $("#version-pill");
+        const chip = $("#update-chip");
+        const banner = $("#update-banner");
+
+        if (update.hasUpdate) {
+          verPill.textContent = `发现 v${update.latestVersion}`;
+          verPill.classList.add("on");
+          chip.hidden = false;
+          $("#update-chip-text").textContent = `新版本 v${update.latestVersion}`;
+
+          const showBanner = state.updateBannerOpen || state.updateDismissedVersion !== update.latestVersion;
+          banner.hidden = !showBanner;
+          $("#update-banner-title").textContent = `发现新版本 v${update.latestVersion}`;
+          $("#update-banner-ver").textContent = `当前 v${update.currentVersion}`;
+          const notesEl = $("#update-notes");
+          if (update.releaseNotes) {
+            notesEl.hidden = false;
+            notesEl.textContent = update.releaseNotes;
+          } else {
+            notesEl.hidden = true;
+          }
+        } else {
+          verPill.textContent = update.checkedAtMs ? `已是最新 v${update.currentVersion}` : `v${update.currentVersion}`;
+          verPill.classList.remove("on");
+          chip.hidden = true;
+          banner.hidden = true;
+        }
+      }
+
       function syncPreferenceControls() {
         $("#pin-btn").classList.toggle("pinned", state.pinned);
-        $("#pin-state-tag").hidden = !state.pinned;
         $("#ext-section").hidden = !state.showExtended;
         $("#ext-pill").textContent = state.showExtended ? "开" : "关";
         $("#ext-pill").classList.toggle("on", state.showExtended);
@@ -2193,40 +2738,96 @@
         const snap = state.snapshot;
         if (!snap) return;
 
+        renderUpdateUi(snap.update);
+
         const nowMs = Date.now();
         const prog = snap.progress || {};
         const status = prog.status || "idle";
-        orb.mode = prog.orbMode || "idle";
+        const isLive = status === "running";
 
+        setOrbMode(prog.orbMode || "idle");
         renderThreadSelector(snap);
         renderBackgroundTasks(snap.backgroundTasks);
 
-        const liveDelta = status === "running" && snap.generatedAtMs ? Math.max(0, nowMs - snap.generatedAtMs) : 0;
+        const liveDelta = isLive && snap.generatedAtMs ? Math.max(0, nowMs - snap.generatedAtMs) : 0;
         const liveElapsed = (prog.elapsedMs || 0) + liveDelta;
-        const liveEta =
-          status === "running" && typeof prog.etaMs === "number" ? Math.max(0, prog.etaMs - liveDelta) : prog.etaMs;
 
-        // Antigravity headline formatting (e.g. "等待模型响应 (4s)")
+        // Live 1s ticking phase wait timer (matches Antigravity `>= 3s`)
         let headline = prog.headline || "等待任务";
-        if (status === "running" && prog.orbMode === "connecting" && headline === "等待模型响应") {
-          headline = `等待模型响应 (${Math.max(1, Math.round(liveElapsed / 1000))}s)`;
+        if (isLive && prog.phase === "thinking" && Number.isFinite(prog.phaseStartedAtMs)) {
+          const waitSec = Math.floor(Math.max(0, nowMs - prog.phaseStartedAtMs) / 1000);
+          const base = prog.phaseDetail === "thinking" ? "正在思考" : "等待模型响应";
+          headline = waitSec >= 3 ? `${base} (${waitSec}s)` : base;
         }
-        $("#progress-headline").textContent = headline;
-        $("#progress-pct").textContent = `${Math.round(prog.progressPercent || 0)}%`;
+
+        const headlineEl = $("#progress-headline");
+        headlineEl.textContent = headline;
+        headlineEl.classList.toggle("warning", Boolean(prog.isWarning));
+
+        const sublineEl = $("#progress-subline");
+        if (prog.subHeadline) {
+          sublineEl.hidden = false;
+          sublineEl.textContent = prog.subHeadline;
+        } else {
+          sublineEl.hidden = true;
+        }
+
+        // Monotonic progress percentage & live ETA countdown
+        let displayPct = Math.round(prog.progressPercent || 0);
+        let liveEtaMs = prog.etaMs;
+        if (isLive && countdown.targetEndMs !== null) {
+          liveEtaMs = Math.max(0, countdown.targetEndMs - nowMs);
+          if (prog.stepsSource !== "plan" || prog.totalSteps === 0) {
+            displayPct = Math.max(countdown.maxPct, Math.min(95, Math.round((liveElapsed / Math.max(1, liveElapsed + liveEtaMs)) * 100)));
+            countdown.maxPct = Math.max(countdown.maxPct, displayPct);
+          } else {
+            displayPct = Math.max(countdown.maxPct, displayPct);
+          }
+        } else if (status === "complete") {
+          displayPct = 100;
+          liveEtaMs = 0;
+        }
+
+        $("#progress-pct").textContent = `${displayPct}%`;
         $("#orb-mode-tip").textContent = MODE_TIPS[orb.mode] || "";
 
         const stepBadge = $("#step-count-badge");
+        stepBadge.className = "count-badge";
         if (prog.totalSteps > 0) {
           stepBadge.hidden = false;
           stepBadge.textContent = `${prog.completedSteps}/${prog.totalSteps}`;
+          if (prog.isWarning) stepBadge.classList.add("warning");
+          else if (status === "error") stepBadge.classList.add("critical");
+          else if (isLive) stepBadge.classList.add("blue");
         } else {
           stepBadge.hidden = true;
         }
 
-        renderCapsuleBar(prog.progressPercent || 0, status);
-        renderSteps(prog.steps || []);
+        const barState = prog.isWarning
+          ? "warning"
+          : isLive
+            ? "running"
+            : status === "error"
+              ? "error"
+              : status === "stopped"
+                ? "stopped"
+                : status === "complete" && displayPct === 100
+                  ? "complete"
+                  : "running";
+
+        renderDotProgress(displayPct, barState);
+        renderSteps(prog.steps || [], isLive);
         $("#tool-calls-text").textContent = `工具调用 ${prog.toolCalls || 0}`;
         $("#elapsed-text").textContent = `用时 ${formatDuration(liveElapsed)}`;
+
+        const etaLivePill = $("#eta-live-pill");
+        if (isLive && liveEtaMs !== null && liveEtaMs !== undefined) {
+          etaLivePill.hidden = false;
+          etaLivePill.textContent = `预计剩余 ${formatDuration(liveEtaMs)}`;
+        } else {
+          etaLivePill.hidden = true;
+        }
+
         renderToolLog(prog.recentTools || []);
 
         // Codex Quota
@@ -2237,12 +2838,12 @@
         $("#quota-week-reset").textContent = `周重置: ${formatCountdown(quota?.secondaryWeekly?.resetsAtMs, nowMs)}`;
         $("#quota-meta").textContent = quota?.fromFallback ? "最近采样" : "当前会话";
 
-        // Extended Metrics (ETA, Context, Speed)
+        // Extended Metrics
         const etaStr =
-          status === "complete" ? "0:00" : liveEta !== null && liveEta !== undefined ? `~${formatDuration(liveEta)}` : "--";
+          status === "complete" ? "0:00" : liveEtaMs !== null && liveEtaMs !== undefined ? formatDuration(liveEtaMs) : "--";
         $("#eta-remaining").textContent = etaStr;
-        $("#eta-total").textContent =
-          prog.estimatedTotalMs !== null && prog.estimatedTotalMs !== undefined ? `~${formatDuration(prog.estimatedTotalMs)}` : "--";
+        const estTotal = isLive && liveEtaMs !== null ? liveElapsed + liveEtaMs : prog.estimatedTotalMs;
+        $("#eta-total").textContent = estTotal !== null && estTotal !== undefined ? formatDuration(estTotal) : "--";
         $("#eta-note").textContent = prog.etaBasis || "";
 
         const ctx = snap.context;
@@ -2281,6 +2882,12 @@
         // Collapsed strip
         $("#mini-headline").textContent = headline;
         $("#mini-elapsed").textContent = formatDuration(liveElapsed);
+        if (isLive && liveEtaMs !== null) {
+          $("#mini-eta-chip").hidden = false;
+          $("#mini-eta").textContent = formatDuration(liveEtaMs);
+        } else {
+          $("#mini-eta-chip").hidden = true;
+        }
         $("#mini-q5h").textContent = quota?.primary5h ? `${Math.round(quota.primary5h.remainingPercent)}%` : "--";
         $("#mini-qweek").textContent = quota?.secondaryWeekly ? `${Math.round(quota.secondaryWeekly.remainingPercent)}%` : "--";
 
@@ -2289,15 +2896,26 @@
       }
 
       // ---- Interactions ----
+      $("#refresh-btn").addEventListener("click", () => {
+        void fetchSnapshot(undefined, { manual: true });
+      });
+
+      $("#theme-btn").addEventListener("click", () => {
+        const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        state.themeOverride = cur;
+        savePrefs({ themeOverride: cur });
+        applyTheme(cur);
+        drawOrbFrame();
+      });
+
       $("#dock-btn").addEventListener("click", () => {
         void toggleDockSidePanel();
       });
 
       $("#collapse-panel-btn").addEventListener("click", () => {
         if (state.pinned) {
-          // Unpin automatically if user explicitly collapses while pinned? Better: keep pin meaningful — toggle collapse freely, and show pin state
           state.pinned = false;
-          savePrefs({ pinned: false, pinnedThreadId: "" });
+          savePrefs({ pinned: false });
         }
         state.panelCollapsed = !state.panelCollapsed;
         $("#panel-root").classList.toggle("is-collapsed", state.panelCollapsed);
@@ -2310,13 +2928,9 @@
         if (state.pinned) {
           state.panelCollapsed = false;
           $("#panel-root").classList.remove("is-collapsed");
-          const lockedId = state.selectedThreadId || state.snapshot?.thread?.id || "";
-          state.selectedThreadId = lockedId;
-          savePrefs({ pinned: true, pinnedThreadId: lockedId });
+          savePrefs({ pinned: true });
         } else {
-          state.selectedThreadId = "";
-          savePrefs({ pinned: false, pinnedThreadId: "" });
-          fetchSnapshot("");
+          savePrefs({ pinned: false });
         }
         syncPreferenceControls();
         scheduleSizeSync();
@@ -2343,6 +2957,7 @@
       $("#toggle-orb-btn").addEventListener("click", () => {
         state.animateOrb = !state.animateOrb;
         savePrefs({ animateOrb: state.animateOrb });
+        setOrbMode(orb.mode);
         syncPreferenceControls();
       });
 
@@ -2352,29 +2967,49 @@
         syncPreferenceControls();
       });
 
-      $("#toggle-theme-btn").addEventListener("click", () => {
-        const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-        state.themeOverride = cur;
-        savePrefs({ themeOverride: cur });
-        applyTheme(cur);
+      $("#check-update-btn").addEventListener("click", () => {
+        void triggerCheckUpdate();
       });
 
-      $("#refresh-now-btn").addEventListener("click", () => {
-        menuPopover.hidden = true;
-        fetchSnapshot();
+      $("#update-chip").addEventListener("click", () => {
+        state.updateBannerOpen = !state.updateBannerOpen;
+        if (state.updateBannerOpen) state.updateDismissedVersion = "";
+        renderUpdateUi(state.snapshot?.update);
+        scheduleSizeSync();
+      });
+
+      $("#dismiss-update-btn").addEventListener("click", () => {
+        state.updateBannerOpen = false;
+        state.updateDismissedVersion = state.snapshot?.update?.latestVersion || "";
+        renderUpdateUi(state.snapshot?.update);
+        scheduleSizeSync();
+      });
+
+      $("#apply-update-btn").addEventListener("click", () => {
+        void triggerApplyUpdate();
       });
 
       $("#thread-select").addEventListener("change", (e) => {
-        state.selectedThreadId = e.target.value;
-        if (state.pinned) savePrefs({ pinnedThreadId: state.selectedThreadId });
+        const val = e.target.value;
+        if (val === "__bound__") {
+          state.trackingMode = "bound";
+          state.selectedThreadId = state.boundThreadId || "";
+        } else if (val === "__active__") {
+          state.trackingMode = "active";
+          state.selectedThreadId = "";
+        } else {
+          state.trackingMode = "manual";
+          state.selectedThreadId = val;
+        }
         menuPopover.hidden = true;
-        fetchSnapshot(state.selectedThreadId);
+        void fetchSnapshot(getEffectiveThreadId(), { manual: true });
       });
 
       $("#back-parent-btn").addEventListener("click", (e) => {
         const pid = e.currentTarget.dataset.parentId || "";
+        state.trackingMode = pid === state.boundThreadId ? "bound" : "manual";
         state.selectedThreadId = pid;
-        fetchSnapshot(pid);
+        void fetchSnapshot(pid, { manual: true });
       });
 
       $("#tool-calls-btn").addEventListener("click", (e) => {
@@ -2396,11 +3031,11 @@
       syncPreferenceControls();
       bridgeReadyPromise = initBridge();
       bridgeReadyPromise.then(() => {
-        if (!state.snapshot) fetchSnapshot();
+        if (!state.snapshot) void fetchSnapshot();
       });
 
       setInterval(() => {
-        if (state.autoRefresh) fetchSnapshot();
+        if (state.autoRefresh) void fetchSnapshot();
       }, 2000);
 
       setInterval(() => {

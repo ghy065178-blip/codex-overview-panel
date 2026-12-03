@@ -6,12 +6,14 @@ import { DatabaseSync } from "node:sqlite";
 const DEFAULT_CONTEXT_WINDOW = 200_000;
 const BASELINE_CACHE_TTL_MS = 30_000;
 const QUOTA_CACHE_TTL_MS = 15_000;
+const STALL_WARN_MS = 90_000;
 
 const SEARCH_TOOL_RE =
   /search|read|view|grep|find|list|glob|browse|inspect|resource|fetch|web|doc|wiki|outline|symbol|lookup|query|cat|ls/i;
 const CONNECT_TOOL_RE =
   /subagent|spawn_agent|swarm|agent|message|mcp|connect|sync|remote|ssh|quota|account|auth|login|wait/i;
 const READONLY_SHELL_RE = /^\s*(ls|cat|head|tail|grep|rg|find|fd|pwd|which|git\s+(status|diff|log|show|branch))\b/i;
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 let baselineCache = { at: 0, codexHome: "", data: null };
 let quotaCache = { at: 0, codexHome: "", data: null };
@@ -73,8 +75,46 @@ function median(values) {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = clamp(Math.ceil(sorted.length * p) - 1, 0, sorted.length - 1);
+  return sorted[idx];
+}
+
 function clamp(val, min, max) {
   return Math.min(max, Math.max(min, val));
+}
+
+function formatMinSec(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return "0:00";
+  const sec = Math.floor(ms / 1000);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function getPromptBucket(chars) {
+  if (!Number.isFinite(chars) || chars <= 120) return "short";
+  if (chars <= 700) return "medium";
+  return "long";
+}
+
+function extractUserPromptChars(content) {
+  if (typeof content === "string") {
+    if (content.includes("# AGENTS.md instructions")) return 0;
+    return content.trim().length;
+  }
+  if (!Array.isArray(content)) return 0;
+  let total = 0;
+  for (const part of content) {
+    if (!part || typeof part !== "object") continue;
+    const text = typeof part.text === "string" ? part.text : "";
+    if (!text || text.includes("# AGENTS.md instructions")) continue;
+    total += text.trim().length;
+  }
+  return total;
 }
 
 function extractToolSummary(name, rawArgs) {
@@ -152,8 +192,65 @@ function openStateDb(codexHome) {
   }
 }
 
+/**
+ * Reads UI focus / thread-switch activity timestamps from `.codex-global-state.sqlite`.
+ * Keys look like `["local","01a23c02-ef75-7451-9a2a-7e61770990f4"]`.
+ */
+export function readUserActivityTimes(codexHome) {
+  const result = new Map();
+  const dbPath = path.join(codexHome, ".codex-global-state.sqlite");
+  if (!existsSync(dbPath)) return result;
+
+  let db = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const rows = db
+      .prepare("SELECT value FROM settings WHERE key = 'thread-user-activity-times-v1'")
+      .all();
+    for (const row of rows) {
+      const parsed = safeJsonParse(row?.value);
+      if (!parsed || typeof parsed !== "object") continue;
+      for (const [rawKey, rawTs] of Object.entries(parsed)) {
+        const ts = Number(rawTs);
+        if (!Number.isFinite(ts) || ts <= 0) continue;
+        let threadId = null;
+        const keyParts = safeJsonParse(rawKey);
+        if (Array.isArray(keyParts)) {
+          for (const part of keyParts) {
+            const m = String(part || "").match(UUID_RE);
+            if (m) {
+              threadId = m[0];
+              break;
+            }
+          }
+        }
+        if (!threadId) {
+          const m = rawKey.match(UUID_RE);
+          if (m) threadId = m[0];
+        }
+        if (threadId) {
+          const prev = result.get(threadId) || 0;
+          if (ts > prev) result.set(threadId, ts);
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback when global state SQLite is locked or unavailable
+  } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return result;
+}
+
 export function listRecentThreads({ codexHome: customHome, limit = 20, includeSubagents = false } = {}) {
   const codexHome = resolveCodexHome(customHome);
+  const userActivityMap = readUserActivityTimes(codexHome);
   const db = openStateDb(codexHome);
   if (db) {
     try {
@@ -173,13 +270,14 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
         }
       }
 
-      const fetchLimit = includeSubagents ? limit : Math.min(200, limit * 3);
+      const fetchLimit = Math.max(limit * 4, 80);
       const rows = db
         .prepare(
           `SELECT id, rollout_path, title, first_user_message, model, reasoning_effort,
                   tokens_used, agent_nickname, agent_role, cwd, archived,
                   COALESCE(updated_at_ms, updated_at * 1000) AS updated_at_ms,
-                  COALESCE(created_at_ms, created_at * 1000) AS created_at_ms
+                  COALESCE(created_at_ms, created_at * 1000) AS created_at_ms,
+                  COALESCE(recency_at_ms, recency_at * 1000, 0) AS recency_at_ms
            FROM threads
            WHERE archived = 0
            ORDER BY COALESCE(updated_at_ms, updated_at * 1000) DESC
@@ -191,6 +289,10 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
       for (const r of rows) {
         const isSubagent = childSet.has(r.id);
         if (!includeSubagents && isSubagent) continue;
+        const updatedAtMs = Number(r.updated_at_ms || 0);
+        const recencyAtMs = Number(r.recency_at_ms || 0);
+        const userActivityAtMs = userActivityMap.get(r.id) || 0;
+        const effectiveActiveMs = Math.max(updatedAtMs, recencyAtMs, userActivityAtMs);
         items.push({
           id: r.id,
           title: cleanTitle(r.title || r.first_user_message, r.agent_nickname || "未命名会话"),
@@ -199,7 +301,10 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
           tokensUsed: Number(r.tokens_used || 0),
           cwd: r.cwd || null,
           rolloutPath: r.rollout_path || null,
-          updatedAtMs: Number(r.updated_at_ms || 0),
+          updatedAtMs,
+          recencyAtMs,
+          userActivityAtMs,
+          effectiveActiveMs,
           createdAtMs: Number(r.created_at_ms || 0),
           isSubagent,
           agentNickname: r.agent_nickname || null,
@@ -207,9 +312,9 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
           subagentCount: childCountByParent.get(r.id) || 0,
           activeSubagentCount: activeChildCountByParent.get(r.id) || 0,
         });
-        if (items.length >= limit) break;
       }
-      return items;
+      items.sort((a, b) => b.effectiveActiveMs - a.effectiveActiveMs);
+      return items.slice(0, limit);
     } catch {
       // fallback
     } finally {
@@ -223,8 +328,10 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
 
   return findRecentRolloutFiles(codexHome, limit).map((file) => {
     const idMatch = path.basename(file.path).match(/([0-9a-f]{8}-[0-9a-f-]{27})\.jsonl$/i);
+    const id = idMatch ? idMatch[1] : path.basename(file.path, ".jsonl");
+    const effectiveActiveMs = Math.max(Math.round(file.mtimeMs), userActivityMap.get(id) || 0);
     return {
-      id: idMatch ? idMatch[1] : path.basename(file.path, ".jsonl"),
+      id,
       title: path.basename(file.path, ".jsonl"),
       model: null,
       reasoningEffort: null,
@@ -232,6 +339,9 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
       cwd: null,
       rolloutPath: file.path,
       updatedAtMs: Math.round(file.mtimeMs),
+      recencyAtMs: 0,
+      userActivityAtMs: userActivityMap.get(id) || 0,
+      effectiveActiveMs,
       createdAtMs: Math.round(file.mtimeMs),
       isSubagent: false,
       agentNickname: null,
@@ -243,6 +353,7 @@ export function listRecentThreads({ codexHome: customHome, limit = 20, includeSu
 }
 
 function getThreadRecord(codexHome, threadId) {
+  const userActivityMap = readUserActivityTimes(codexHome);
   const db = openStateDb(codexHome);
   if (db) {
     try {
@@ -258,19 +369,33 @@ function getThreadRecord(codexHome, threadId) {
           )
           .get(threadId);
       } else {
-        row = db
+        const candidates = db
           .prepare(
             `SELECT t.id, t.rollout_path, t.title, t.first_user_message, t.model, t.reasoning_effort,
                     t.tokens_used, t.agent_nickname, t.agent_role, t.cwd,
                     COALESCE(t.updated_at_ms, t.updated_at * 1000) AS updated_at_ms,
-                    COALESCE(t.created_at_ms, t.created_at * 1000) AS created_at_ms
+                    COALESCE(t.created_at_ms, t.created_at * 1000) AS created_at_ms,
+                    COALESCE(t.recency_at_ms, t.recency_at * 1000, 0) AS recency_at_ms
              FROM threads t
              LEFT JOIN thread_spawn_edges e ON e.child_thread_id = t.id
              WHERE t.archived = 0 AND e.child_thread_id IS NULL
              ORDER BY COALESCE(t.updated_at_ms, t.updated_at * 1000) DESC
-             LIMIT 1`
+             LIMIT 40`
           )
-          .get();
+          .all();
+
+        let bestScore = -1;
+        for (const c of candidates) {
+          const score = Math.max(
+            Number(c.updated_at_ms || 0),
+            Number(c.recency_at_ms || 0),
+            userActivityMap.get(c.id) || 0
+          );
+          if (score > bestScore) {
+            bestScore = score;
+            row = c;
+          }
+        }
       }
       if (row) {
         const parentRow = db
@@ -322,6 +447,43 @@ function getThreadRecord(codexHome, threadId) {
   };
 }
 
+/**
+ * Resolves the specific thread ID that just invoked `codex_overview_panel`,
+ * ensuring each conversation's panel instance binds permanently to its own thread.
+ */
+export function resolveCallingThreadId({ codexHome: customHome, extra, nowMs = Date.now() } = {}) {
+  const codexHome = resolveCodexHome(customHome);
+  const meta = extra?._meta && typeof extra._meta === "object" ? extra._meta : null;
+  if (meta) {
+    const candidateKeys = ["threadId", "conversationId", "openai/threadId", "codex/threadId"];
+    for (const key of candidateKeys) {
+      const val = meta[key];
+      if (typeof val === "string") {
+        const m = val.match(UUID_RE);
+        if (m) return m[0];
+      }
+    }
+  }
+
+  const recent = listRecentThreads({ codexHome, limit: 8, includeSubagents: false });
+  for (const item of recent) {
+    if (!item.rolloutPath || !existsSync(item.rolloutPath)) continue;
+    try {
+      const st = statSync(item.rolloutPath);
+      if (nowMs - st.mtimeMs <= 20_000) {
+        const quick = parseRolloutQuickStats(item.rolloutPath, nowMs);
+        if (quick?.lastTurnStatus === "running") {
+          return item.id;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return getThreadRecord(codexHome, undefined)?.id || null;
+}
+
 function parseRolloutQuickStats(rolloutPath, nowMs) {
   try {
     const content = readFileSync(rolloutPath, "utf8");
@@ -347,6 +509,8 @@ function parseRolloutQuickStats(rolloutPath, nowMs) {
         } else if (pl.type === "turn_aborted") {
           lastTurnStatus = "stopped";
           durationMs = typeof pl.duration_ms === "number" ? pl.duration_ms : null;
+        } else if (pl.type === "error" || pl.type === "task_failed") {
+          lastTurnStatus = "error";
         } else if (pl.type === "token_count" && pl.info?.last_token_usage) {
           const used = Number(pl.info.last_token_usage.total_tokens || pl.info.last_token_usage.input_tokens || 0);
           const win = Number(pl.info.model_context_window || DEFAULT_CONTEXT_WINDOW);
@@ -538,6 +702,7 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
   let latestContext = null;
   let latestTotalUsage = null;
   let latestRateLimits = null;
+  let pendingUserPromptChars = 0;
 
   const turns = [];
   let activeTurn = null;
@@ -554,10 +719,13 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
       activeTurn = existing;
       return existing;
     }
+    const ts = fallbackTsMs || nowMs;
     const created = {
       turnId: turnId || `turn-${turns.length + 1}`,
+      model: modelFromContext || null,
+      promptChars: pendingUserPromptChars,
       status: "running",
-      startedAtMs: fallbackTsMs || nowMs,
+      startedAtMs: ts,
       completedAtMs: null,
       durationMs: null,
       ttftMs: null,
@@ -567,12 +735,17 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
       pendingToolsById: new Map(),
       reasoningSteps: [],
       lastSignal: "waiting-model", // waiting-model | reasoning | tool | composing | approval | retrying
+      lastActivityAtMs: ts,
+      lastStepTransitionAtMs: ts,
+      retryCount: 0,
+      lastErrorText: "",
       lastToolName: null,
       lastToolSummary: null,
       outputTokens: 0,
       reasoningTokens: 0,
       turnOutputStart: null,
     };
+    pendingUserPromptChars = 0;
     turns.push(created);
     activeTurn = created;
     return created;
@@ -599,7 +772,10 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
     }
 
     if (obj.type === "turn_context") {
-      if (pl.model) modelFromContext = pl.model;
+      if (pl.model) {
+        modelFromContext = pl.model;
+        if (activeTurn && !activeTurn.model) activeTurn.model = pl.model;
+      }
       continue;
     }
 
@@ -611,6 +787,7 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
         if (activeTurn) {
           activeTurn.outputTokens += outTok;
           activeTurn.reasoningTokens += reasonTok;
+          if (eventTsMs) activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, eventTsMs);
         }
         if (eventTsMs && prevUsageRecordTs && outTok > 0) {
           const deltaSec = (eventTsMs - prevUsageRecordTs) / 1000;
@@ -632,15 +809,26 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
     }
 
     if (obj.type === "response_item") {
-      if (pl.type === "function_call" || pl.type === "custom_tool_call") {
+      if (pl.type === "message" && pl.role === "user") {
+        const chars = extractUserPromptChars(pl.content);
+        if (chars > 0) {
+          pendingUserPromptChars = chars;
+          if (activeTurn && activeTurn.status === "running" && activeTurn.promptChars === 0) {
+            activeTurn.promptChars = chars;
+          }
+        }
+      } else if (pl.type === "function_call" || pl.type === "custom_tool_call") {
         const toolName = String(pl.name || "tool");
         const callId = String(pl.call_id || pl.id || `call-${(activeTurn?.toolCalls || 0) + 1}`);
         const summary = extractToolSummary(toolName, pl.arguments ?? pl.input);
         const turn = ensureTurn(activeTurn?.turnId, eventTsMs);
+        const ts = eventTsMs || nowMs;
         turn.toolCalls += 1;
         turn.lastSignal = "tool";
         turn.lastToolName = toolName;
         turn.lastToolSummary = summary;
+        turn.lastActivityAtMs = Math.max(turn.lastActivityAtMs, ts);
+        turn.lastStepTransitionAtMs = ts;
 
         const record = {
           callId,
@@ -648,7 +836,7 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
           summary,
           status: "running",
           orbMode: classifyToolOrbMode(toolName, summary),
-          startedAtMs: eventTsMs || nowMs,
+          startedAtMs: ts,
           completedAtMs: null,
           durationMs: null,
         };
@@ -661,6 +849,7 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
         }
       } else if (pl.type === "function_call_output" || pl.type === "custom_tool_call_output") {
         if (activeTurn) {
+          const ts = eventTsMs || nowMs;
           const callId = String(pl.call_id || pl.id || "");
           const pending =
             (callId && activeTurn.pendingToolsById.get(callId)) ||
@@ -668,21 +857,37 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
             null;
           if (pending) {
             pending.status = "complete";
-            pending.completedAtMs = eventTsMs || nowMs;
-            pending.durationMs = Math.max(0, pending.completedAtMs - pending.startedAtMs);
+            pending.completedAtMs = ts;
+            pending.durationMs = Math.max(0, ts - pending.startedAtMs);
             activeTurn.pendingToolsById.delete(pending.callId);
           }
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, ts);
           if (activeTurn.pendingToolsById.size === 0) {
-            activeTurn.lastSignal = "reasoning";
+            activeTurn.lastSignal = "waiting-model";
+            activeTurn.lastStepTransitionAtMs = ts;
           }
         }
       } else if (pl.type === "reasoning") {
-        if (activeTurn && activeTurn.pendingToolsById.size === 0) {
-          activeTurn.lastSignal = "reasoning";
+        if (activeTurn) {
+          const ts = eventTsMs || nowMs;
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, ts);
+          if (activeTurn.pendingToolsById.size === 0) {
+            if (activeTurn.lastSignal !== "reasoning") {
+              activeTurn.lastStepTransitionAtMs = ts;
+            }
+            activeTurn.lastSignal = "reasoning";
+          }
         }
       } else if (pl.type === "message" && pl.role === "assistant") {
-        if (activeTurn && activeTurn.pendingToolsById.size === 0) {
-          activeTurn.lastSignal = "composing";
+        if (activeTurn) {
+          const ts = eventTsMs || nowMs;
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, ts);
+          if (activeTurn.pendingToolsById.size === 0) {
+            if (activeTurn.lastSignal !== "composing") {
+              activeTurn.lastStepTransitionAtMs = ts;
+            }
+            activeTurn.lastSignal = "composing";
+          }
         }
       }
       continue;
@@ -695,6 +900,8 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
         turn.startedAtMs = startedAtMs;
         turn.status = "running";
         turn.lastSignal = "waiting-model";
+        turn.lastActivityAtMs = Math.max(turn.lastActivityAtMs, startedAtMs);
+        turn.lastStepTransitionAtMs = startedAtMs;
         if (typeof pl.model_context_window === "number") {
           turn.modelContextWindow = pl.model_context_window;
         }
@@ -703,20 +910,34 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
       }
 
       if (pl.type === "approval_requested" || pl.type === "permission_request" || pl.type === "exec_approval_request") {
-        if (activeTurn) activeTurn.lastSignal = "approval";
+        if (activeTurn) {
+          const ts = eventTsMs || nowMs;
+          activeTurn.lastSignal = "approval";
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, ts);
+          activeTurn.lastStepTransitionAtMs = ts;
+        }
         continue;
       }
 
       if (pl.type === "stream_error" || pl.type === "retry") {
-        if (activeTurn) activeTurn.lastSignal = "retrying";
+        if (activeTurn) {
+          const ts = eventTsMs || nowMs;
+          activeTurn.lastSignal = "retrying";
+          activeTurn.retryCount += 1;
+          activeTurn.lastErrorText = String(pl.message || pl.error || "").trim();
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, ts);
+          activeTurn.lastStepTransitionAtMs = ts;
+        }
         continue;
       }
 
       if (pl.type === "error" || pl.type === "task_failed") {
-        const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, eventTsMs);
+        const ts = eventTsMs || nowMs;
+        const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, ts);
         turn.status = "error";
-        turn.completedAtMs = eventTsMs || nowMs;
-        turn.durationMs = Math.max(0, turn.completedAtMs - turn.startedAtMs);
+        turn.completedAtMs = ts;
+        turn.durationMs = Math.max(0, ts - turn.startedAtMs);
+        turn.lastErrorText = String(pl.message || pl.error || "").trim();
         continue;
       }
 
@@ -729,26 +950,39 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
       if (pl.type === "item_completed") {
         const item = pl.item;
         if (item && typeof item === "object") {
-          const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, eventTsMs);
+          const ts = eventTsMs || nowMs;
+          const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, ts);
+          turn.lastActivityAtMs = Math.max(turn.lastActivityAtMs, ts);
           if (item.type === "Reasoning") {
-            if (turn.pendingToolsById.size === 0) turn.lastSignal = "reasoning";
+            if (turn.pendingToolsById.size === 0) {
+              if (turn.lastSignal !== "reasoning") {
+                turn.lastStepTransitionAtMs = ts;
+              }
+              turn.lastSignal = "reasoning";
+            }
             const title = cleanReasoningTitle(item.summary_text);
             if (title && !turn.reasoningSteps.some((s) => s.title === title)) {
               turn.reasoningSteps.push({
                 title,
                 status: "complete",
                 startedAtMs: parseTimestampMs(pl.started_at_ms),
-                completedAtMs: parseTimestampMs(pl.completed_at_ms) || eventTsMs,
+                completedAtMs: parseTimestampMs(pl.completed_at_ms) || ts,
               });
             }
           } else if (item.type === "AgentMessage") {
-            if (turn.pendingToolsById.size === 0) turn.lastSignal = "composing";
+            if (turn.pendingToolsById.size === 0) {
+              turn.lastSignal = "composing";
+              turn.lastStepTransitionAtMs = ts;
+            }
           }
         }
         continue;
       }
 
       if (pl.type === "token_count") {
+        if (activeTurn && eventTsMs) {
+          activeTurn.lastActivityAtMs = Math.max(activeTurn.lastActivityAtMs, eventTsMs);
+        }
         if (pl.rate_limits) {
           const rl = normalizeRateLimits(pl.rate_limits, eventTsMs || fileMtimeMs, nowMs);
           if (rl) latestRateLimits = rl;
@@ -823,17 +1057,15 @@ export function parseRolloutFile(rolloutPath, nowMs = Date.now()) {
       }
 
       if (pl.type === "task_complete" || pl.type === "turn_aborted") {
-        const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, eventTsMs);
+        const ts = parseTimestampMs(pl.completed_at) || eventTsMs || nowMs;
+        const turn = ensureTurn(pl.turn_id || activeTurn?.turnId, ts);
         turn.status = pl.type === "task_complete" ? "complete" : "stopped";
-        turn.completedAtMs = parseTimestampMs(pl.completed_at) || eventTsMs || nowMs;
+        turn.completedAtMs = ts;
         turn.durationMs =
-          typeof pl.duration_ms === "number"
-            ? pl.duration_ms
-            : Math.max(0, turn.completedAtMs - turn.startedAtMs);
+          typeof pl.duration_ms === "number" ? pl.duration_ms : Math.max(0, ts - turn.startedAtMs);
         if (typeof pl.time_to_first_token_ms === "number") {
           turn.ttftMs = pl.time_to_first_token_ms;
         }
-        // Close any still-pending tool records cleanly
         for (const pending of turn.pendingToolsById.values()) {
           pending.status = turn.status === "complete" ? "complete" : "stopped";
           pending.completedAtMs = turn.completedAtMs;
@@ -886,10 +1118,8 @@ function getHistoricalBaseline(codexHome, nowMs) {
     return baselineCache.data;
   }
 
-  const files = findRecentRolloutFiles(codexHome, 16);
-  const simpleDurations = [];
-  const mediumDurations = [];
-  const deepDurations = [];
+  const files = findRecentRolloutFiles(codexHome, 20);
+  const completedTurns = [];
   const perToolDurations = [];
 
   for (const file of files) {
@@ -899,23 +1129,45 @@ function getHistoricalBaseline(codexHome, nowMs) {
       if (turn.status !== "complete" || !turn.durationMs || turn.durationMs < 1_000 || turn.durationMs > 3_600_000) {
         continue;
       }
-      if (turn.toolCalls <= 1) simpleDurations.push(turn.durationMs);
-      else if (turn.toolCalls <= 8) mediumDurations.push(turn.durationMs);
-      else deepDurations.push(turn.durationMs);
-      if (turn.toolCalls >= 2) perToolDurations.push(turn.durationMs / turn.toolCalls);
+      completedTurns.push({
+        model: turn.model || parsed.modelFromContext || "",
+        promptBucket: getPromptBucket(turn.promptChars),
+        toolCalls: turn.toolCalls,
+        durationMs: turn.durationMs,
+        ttftMs: turn.ttftMs,
+      });
+      if (turn.toolCalls >= 2) {
+        perToolDurations.push(turn.durationMs / turn.toolCalls);
+      }
     }
   }
 
+  const allDurations = completedTurns.map((t) => t.durationMs);
   const data = {
-    simpleMedianMs: median(simpleDurations) ?? 25_000,
-    mediumMedianMs: median(mediumDurations) ?? 90_000,
-    deepMedianMs: median(deepDurations) ?? 240_000,
-    msPerTool: median(perToolDurations) ?? 14_000,
-    sampleCount: simpleDurations.length + mediumDurations.length + deepDurations.length,
+    completedTurns,
+    allMedianMs: median(allDurations) ?? 45_000,
+    msPerTool: median(perToolDurations) ?? 12_000,
+    sampleCount: completedTurns.length,
   };
 
   baselineCache = { at: nowMs, codexHome, data };
   return data;
+}
+
+function selectPriorDurations(baseline, model, promptBucket) {
+  const turns = Array.isArray(baseline?.completedTurns) ? baseline.completedTurns : [];
+  if (model) {
+    const byModelBucket = turns.filter((t) => t.model === model && t.promptBucket === promptBucket).map((t) => t.durationMs);
+    if (byModelBucket.length >= 3) return { durations: byModelBucket, scope: `${model} 同类提示` };
+  }
+  const byBucket = turns.filter((t) => t.promptBucket === promptBucket).map((t) => t.durationMs);
+  if (byBucket.length >= 3) return { durations: byBucket, scope: `${promptBucket === "short" ? "短" : promptBucket === "medium" ? "中" : "长"}提示历史` };
+
+  const all = turns.map((t) => t.durationMs);
+  if (all.length >= 2) return { durations: all, scope: `近 ${all.length} 轮历史` };
+
+  const defaultPrior = promptBucket === "short" ? 18_000 : promptBucket === "medium" ? 55_000 : 150_000;
+  return { durations: [defaultPrior, Math.round(defaultPrior * 1.45)], scope: "默认经验基线" };
 }
 
 function findLatestQuotaFallback(codexHome, nowMs) {
@@ -952,46 +1204,183 @@ function findLatestQuotaFallback(codexHome, nowMs) {
   return best;
 }
 
-export function resolveOrbState({ status, latestTurn, activeSubagentsCount = 0 }) {
-  if (status === "error") return { orbMode: "error", headline: "执行出错" };
-  if (status === "complete") return { orbMode: "complete", headline: "已完成" };
-  if (status === "stopped") return { orbMode: "stopped", headline: "已停止" };
-  if (status !== "running" || !latestTurn) return { orbMode: "idle", headline: "等待任务" };
+export function resolveOrbState({ status, latestTurn, activeSubagentsCount = 0, nowMs = Date.now() }) {
+  if (status === "error") {
+    return {
+      orbMode: "error",
+      phase: "error",
+      phaseDetail: "",
+      phaseStartedAtMs: latestTurn?.completedAtMs || nowMs,
+      phaseElapsedMs: 0,
+      headline: "执行出错",
+      subHeadline: latestTurn?.lastErrorText || "",
+      isWarning: false,
+    };
+  }
+  if (status === "complete") {
+    return {
+      orbMode: "complete",
+      phase: "complete",
+      phaseDetail: "",
+      phaseStartedAtMs: latestTurn?.completedAtMs || nowMs,
+      phaseElapsedMs: 0,
+      headline: "已完成",
+      subHeadline: "",
+      isWarning: false,
+    };
+  }
+  if (status === "stopped") {
+    return {
+      orbMode: "stopped",
+      phase: "stopped",
+      phaseDetail: "",
+      phaseStartedAtMs: latestTurn?.completedAtMs || nowMs,
+      phaseElapsedMs: 0,
+      headline: "已停止",
+      subHeadline: "",
+      isWarning: false,
+    };
+  }
+  if (status !== "running" || !latestTurn) {
+    return {
+      orbMode: "idle",
+      phase: "idle",
+      phaseDetail: "",
+      phaseStartedAtMs: nowMs,
+      phaseElapsedMs: 0,
+      headline: "等待任务",
+      subHeadline: "",
+      isWarning: false,
+    };
+  }
 
   const activeTools = [...(latestTurn.pendingToolsById?.values?.() || [])];
   if (activeTools.length > 0) {
     const active = activeTools[activeTools.length - 1];
     const mode = active.orbMode || classifyToolOrbMode(active.name, active.summary);
-    if (mode === "searching") return { orbMode: "searching", headline: `正在检索: ${active.name}` };
-    if (mode === "connecting") return { orbMode: "connecting", headline: `协作调用: ${active.name}` };
-    return { orbMode: "working", headline: `正在执行: ${active.name}` };
+    const phaseStartedAtMs = active.startedAtMs || latestTurn.lastStepTransitionAtMs || latestTurn.startedAtMs;
+    const phaseElapsedMs = Math.max(0, nowMs - phaseStartedAtMs);
+    const headline =
+      mode === "searching"
+        ? `正在检索：${active.name}`
+        : mode === "connecting"
+          ? `正在协作：${active.name}`
+          : `正在执行：${active.name}`;
+    return {
+      orbMode: mode,
+      phase: "tool",
+      phaseDetail: active.name,
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline,
+      subHeadline: "",
+      isWarning: false,
+    };
   }
+
+  const phaseStartedAtMs = latestTurn.lastStepTransitionAtMs || latestTurn.startedAtMs;
+  const phaseElapsedMs = Math.max(0, nowMs - phaseStartedAtMs);
+  const waitSec = Math.floor(phaseElapsedMs / 1000);
+  const silentMs = Math.max(0, nowMs - (latestTurn.lastActivityAtMs || latestTurn.startedAtMs));
 
   if (latestTurn.lastSignal === "approval") {
-    return { orbMode: "breathing", headline: "等待确认" };
+    return {
+      orbMode: "breathing",
+      phase: "waiting",
+      phaseDetail: latestTurn.lastToolName || "",
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline: latestTurn.lastToolName ? `等待操作确认：${latestTurn.lastToolName}` : "等待操作确认",
+      subHeadline: "",
+      isWarning: true,
+    };
   }
   if (latestTurn.lastSignal === "retrying") {
-    return { orbMode: "connecting", headline: "正在重试连接" };
+    return {
+      orbMode: "connecting",
+      phase: "retrying",
+      phaseDetail: "",
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline: latestTurn.retryCount > 1 ? `正在重试（第 ${latestTurn.retryCount} 次）` : "正在重试",
+      subHeadline: latestTurn.lastErrorText || "",
+      isWarning: true,
+    };
   }
   if (activeSubagentsCount > 0) {
-    return { orbMode: "connecting", headline: `子智能体协作 (${activeSubagentsCount})` };
+    return {
+      orbMode: "connecting",
+      phase: "subagent",
+      phaseDetail: String(activeSubagentsCount),
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline: activeSubagentsCount > 1 ? `子智能体运行中（${activeSubagentsCount} 个）` : "子智能体运行中",
+      subHeadline: "",
+      isWarning: false,
+    };
   }
   if (latestTurn.lastSignal === "composing") {
-    return { orbMode: "composing", headline: "正在生成回复" };
+    const isStall = silentMs >= STALL_WARN_MS;
+    return {
+      orbMode: "composing",
+      phase: "streaming",
+      phaseDetail: "",
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline: "正在生成回复",
+      subHeadline: isStall ? `疑似静默断流 (${formatMinSec(silentMs)})` : "",
+      isWarning: isStall,
+    };
   }
   if (latestTurn.lastSignal === "reasoning") {
-    return { orbMode: "solving", headline: "正在思考推演" };
+    const isStall = silentMs >= STALL_WARN_MS;
+    return {
+      orbMode: "solving",
+      phase: "thinking",
+      phaseDetail: "thinking",
+      phaseStartedAtMs,
+      phaseElapsedMs,
+      headline: waitSec >= 3 ? `正在思考 (${waitSec}s)` : "正在思考",
+      subHeadline: isStall ? `疑似静默断流 (${formatMinSec(silentMs)})` : "",
+      isWarning: isStall,
+    };
   }
-  return { orbMode: "connecting", headline: "等待模型响应" };
+
+  const isStall = silentMs >= STALL_WARN_MS;
+  return {
+    orbMode: "connecting",
+    phase: "thinking",
+    phaseDetail: "waiting-model",
+    phaseStartedAtMs,
+    phaseElapsedMs,
+    headline: waitSec >= 3 ? `等待模型响应 (${waitSec}s)` : "等待模型响应",
+    subHeadline: isStall ? `疑似静默断流 (${formatMinSec(silentMs)})` : "",
+    isWarning: isStall,
+  };
 }
 
-export function computeTaskProgressAndEta({ turns, explicitPlan, baseline, nowMs, fileMtimeMs, activeSubagentsCount = 0 }) {
+export function computeTaskProgressAndEta({
+  turns,
+  explicitPlan,
+  baseline,
+  nowMs,
+  fileMtimeMs,
+  activeSubagentsCount = 0,
+  threadModel = null,
+}) {
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   if (!latestTurn) {
     return {
+      turnId: null,
       status: "idle",
       orbMode: "idle",
+      phase: "idle",
+      phaseDetail: "",
+      phaseStartedAtMs: nowMs,
+      phaseElapsedMs: 0,
       headline: "等待任务",
+      subHeadline: "",
+      isWarning: false,
       progressPercent: 0,
       completedSteps: 0,
       totalSteps: 0,
@@ -1047,15 +1436,15 @@ export function computeTaskProgressAndEta({ turns, explicitPlan, baseline, nowMs
     stepsSource = "reasoning";
   }
 
-  const orbState = resolveOrbState({ status, latestTurn, activeSubagentsCount });
+  const orbState = resolveOrbState({ status, latestTurn, activeSubagentsCount, nowMs });
 
   if (status === "complete") {
     const finalSteps = steps.map((s) => ({ ...s, status: s.status === "running" ? "complete" : s.status }));
     const done = finalSteps.filter((s) => s.status === "complete" || s.status === "skipped").length;
     return {
+      turnId: latestTurn.turnId,
       status: "complete",
-      orbMode: "complete",
-      headline: "已完成",
+      ...orbState,
       progressPercent: 100,
       completedSteps: done,
       totalSteps: finalSteps.length,
@@ -1074,21 +1463,21 @@ export function computeTaskProgressAndEta({ turns, explicitPlan, baseline, nowMs
     };
   }
 
-  if (status === "stopped" || status === "error") {
+  if (status === "stopped" || status === "error" || status === "idle") {
     const done = steps.filter((s) => s.status === "complete" || s.status === "skipped").length;
-    const pct = steps.length > 0 ? Math.round((done / steps.length) * 100) : 0;
+    const pct = status === "idle" ? 0 : steps.length > 0 ? Math.round((done / steps.length) * 100) : 0;
     return {
+      turnId: latestTurn.turnId,
       status,
-      orbMode: orbState.orbMode,
-      headline: orbState.headline,
+      ...orbState,
       progressPercent: pct,
-      completedSteps: done,
+      completedSteps: status === "idle" ? 0 : done,
       totalSteps: steps.length,
       elapsedMs,
       etaMs: null,
       estimatedTotalMs: null,
       etaConfidence: "none",
-      etaBasis: status === "error" ? "任务执行报错" : "任务已中断",
+      etaBasis: status === "error" ? "任务执行报错" : status === "stopped" ? "任务已中断" : "最近 30 分钟无新事件",
       ttftMs: latestTurn.ttftMs,
       toolCalls: latestTurn.toolCalls,
       recentTools,
@@ -1099,101 +1488,74 @@ export function computeTaskProgressAndEta({ turns, explicitPlan, baseline, nowMs
     };
   }
 
-  if (status === "idle") {
-    return {
-      status: "idle",
-      orbMode: "idle",
-      headline: "等待任务",
-      progressPercent: 0,
-      completedSteps: 0,
-      totalSteps: steps.length,
-      elapsedMs,
-      etaMs: null,
-      estimatedTotalMs: null,
-      etaConfidence: "none",
-      etaBasis: "最近 30 分钟无新事件",
-      ttftMs: latestTurn.ttftMs,
-      toolCalls: latestTurn.toolCalls,
-      recentTools,
-      runningTools: [],
-      turnCount: turns.length,
-      steps,
-      stepsSource,
-    };
-  }
-
-  // Running task progress + ETA
+  // Empirical Conditional Survival & Velocity ETA for running turns
   const completedSteps = steps.filter((s) => s.status === "complete" || s.status === "skipped").length;
   const runningSteps = steps.filter((s) => s.status === "running").length;
+  const promptBucket = getPromptBucket(latestTurn.promptChars);
+  const modelName = latestTurn.model || threadModel || "";
+  const { durations, scope } = selectPriorDurations(baseline, modelName, promptBucket);
+  const priorMedianMs = median(durations) ?? 45_000;
+  const priorP85Ms = percentile(durations, 0.85) ?? Math.round(priorMedianMs * 1.45);
+  const msPerTool = baseline?.msPerTool ?? 12_000;
 
-  if (stepsSource === "plan" && steps.length > 0) {
-    const effectiveDone = completedSteps + runningSteps * 0.45;
-    const total = steps.length;
-    const progressPercent = clamp(Math.round((effectiveDone / total) * 100), 5, 96);
-
-    if (effectiveDone >= 0.45) {
-      const estimatedTotalMs = Math.round((elapsedMs / effectiveDone) * total);
-      const etaMs = Math.max(5_000, estimatedTotalMs - elapsedMs);
-      return {
-        status: "running",
-        orbMode: orbState.orbMode,
-        headline: orbState.headline,
-        progressPercent,
-        completedSteps,
-        totalSteps: total,
-        elapsedMs,
-        etaMs,
-        estimatedTotalMs,
-        etaConfidence: completedSteps >= 1 ? "high" : "medium",
-        etaBasis: `按步骤进度推算 (${completedSteps}/${total})`,
-        ttftMs: latestTurn.ttftMs,
-        toolCalls: latestTurn.toolCalls,
-        recentTools,
-        runningTools,
-        turnCount: turns.length,
-        steps,
-        stepsSource,
-      };
-    }
-  }
-
-  const toolCalls = latestTurn.toolCalls;
-  let bucketExpectedMs = baseline.simpleMedianMs;
-  if (toolCalls >= 9) bucketExpectedMs = baseline.deepMedianMs;
-  else if (toolCalls >= 2) bucketExpectedMs = baseline.mediumMedianMs;
-
-  const toolDrivenEstimate = toolCalls >= 2 ? (toolCalls + 2) * baseline.msPerTool : bucketExpectedMs;
-  let estimatedTotalMs = Math.round(bucketExpectedMs * 0.55 + toolDrivenEstimate * 0.45);
   let etaMs;
-  let progressPercent;
+  let estimatedTotalMs;
+  let etaConfidence;
   let etaBasis;
 
-  if (elapsedMs < estimatedTotalMs * 0.9) {
-    etaMs = Math.max(5_000, estimatedTotalMs - elapsedMs);
-    progressPercent = clamp(Math.round((elapsedMs / estimatedTotalMs) * 100), 8, 90);
-    etaBasis =
-      baseline.sampleCount >= 3 ? `基于近 ${baseline.sampleCount} 轮历史耗时估算` : "基于工具步数估算";
-  } else {
-    etaMs = Math.max(15_000, Math.round(elapsedMs * 0.25));
+  if (orbState.phase === "streaming") {
+    etaMs = clamp(Math.round((priorMedianMs - elapsedMs) * 0.35), 4_000, 18_000);
     estimatedTotalMs = elapsedMs + etaMs;
-    progressPercent = clamp(90 + Math.round((1 - Math.exp(-toolCalls / 12)) * 6), 90, 96);
-    etaBasis = "动态延长估算";
+    etaConfidence = "high";
+    etaBasis = "正在流式输出最终回复";
+  } else if (stepsSource === "plan" && steps.length > 0) {
+    const effectiveDone = completedSteps + runningSteps * 0.45;
+    const alpha = 1 / (1 + 2 * completedSteps);
+    const stepProjTotal = effectiveDone >= 0.35 ? (elapsedMs / effectiveDone) * steps.length : priorMedianMs;
+    estimatedTotalMs = Math.round(alpha * Math.max(priorMedianMs, elapsedMs + 8_000) + (1 - alpha) * stepProjTotal);
+    etaMs = Math.max(3_000, estimatedTotalMs - elapsedMs);
+    etaConfidence = completedSteps >= 1 ? "high" : "medium";
+    etaBasis = `按计划步骤 (${completedSteps}/${steps.length}) 与 ${scope} 推算`;
+  } else {
+    const activeToolDur = runningTools.length > 0 ? runningTools[runningTools.length - 1].durationMs : 0;
+    const activeToolRemMs = runningTools.length > 0 ? Math.max(2_000, msPerTool - activeToolDur) : 0;
+    const survivors = durations.filter((d) => d > elapsedMs + activeToolRemMs * 0.5);
+    if (survivors.length >= 2) {
+      estimatedTotalMs = Math.round(median(survivors));
+      etaConfidence = "medium";
+      etaBasis = `基于 ${scope} 条件剩余时长推算`;
+    } else {
+      estimatedTotalMs = Math.round(
+        Math.max(priorP85Ms, elapsedMs + Math.max(8_000, elapsedMs * 0.25) + activeToolRemMs)
+      );
+      etaConfidence = durations.length >= 3 ? "medium" : "low";
+      etaBasis = `基于 ${scope} 与当前阶段动态推算`;
+    }
+    etaMs = Math.max(3_000, estimatedTotalMs - elapsedMs);
+  }
+
+  let progressPercent;
+  if (stepsSource === "plan" && steps.length > 0) {
+    const stepUnits = completedSteps + (completedSteps === 0 && runningSteps > 0 ? 0.35 : 0);
+    progressPercent = clamp(Math.round((stepUnits / steps.length) * 100), 0, 95);
+  } else {
+    progressPercent = clamp(Math.round((elapsedMs / Math.max(1, elapsedMs + etaMs)) * 100), 4, 95);
   }
 
   return {
+    turnId: latestTurn.turnId,
     status: "running",
-    orbMode: orbState.orbMode,
-    headline: orbState.headline,
+    ...orbState,
     progressPercent,
     completedSteps,
     totalSteps: steps.length,
     elapsedMs,
     etaMs,
     estimatedTotalMs,
-    etaConfidence: baseline.sampleCount >= 3 ? "medium" : "low",
+    etaConfidence,
     etaBasis,
     ttftMs: latestTurn.ttftMs,
-    toolCalls,
+    toolCalls: latestTurn.toolCalls,
     recentTools,
     runningTools,
     turnCount: turns.length,
@@ -1242,6 +1604,7 @@ export function buildOverviewSnapshot({ codexHome: customHome, threadId, include
   const turns = parsed?.turns ?? [];
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const subagents = getSubagentTree(codexHome, thread.id, nowMs);
+  const resolvedModel = thread.model || parsed?.modelFromContext || null;
 
   const progress = computeTaskProgressAndEta({
     turns,
@@ -1250,6 +1613,7 @@ export function buildOverviewSnapshot({ codexHome: customHome, threadId, include
     nowMs,
     fileMtimeMs: parsed?.fileMtimeMs ?? thread.updatedAtMs ?? nowMs,
     activeSubagentsCount: subagents.activeCount,
+    threadModel: resolvedModel,
   });
 
   const backgroundTasks = [
@@ -1287,7 +1651,7 @@ export function buildOverviewSnapshot({ codexHome: customHome, threadId, include
       id: thread.id,
       parentThreadId: thread.parentThreadId,
       title: thread.title,
-      model: thread.model || parsed?.modelFromContext || null,
+      model: resolvedModel,
       reasoningEffort: thread.reasoningEffort,
       cwd: thread.cwd || parsed?.sessionMeta?.cwd || null,
       tokensUsed: thread.tokensUsed || parsed?.latestTotalUsage?.totalTokens || 0,

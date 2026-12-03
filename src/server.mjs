@@ -14,11 +14,12 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 
-import { buildOverviewSnapshot, listRecentThreads } from "./telemetry.mjs";
+import { buildOverviewSnapshot, listRecentThreads, resolveCallingThreadId } from "./telemetry.mjs";
+import { applySelfUpdate, checkForUpdates, CURRENT_VERSION, getCachedUpdateInfo } from "./updater.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
-const WIDGET_URI = "ui://codex-overview/antigravity-panel-v2.html";
+const WIDGET_URI = "ui://codex-overview/antigravity-panel-v3.html";
 const PANEL_HTML_PATH = path.join(ROOT_DIR, "public", "panel.html");
 const ICON_SVG_PATH = path.join(ROOT_DIR, "assets", "icon.svg");
 
@@ -63,10 +64,18 @@ function summarizeSnapshotText(snapshot) {
   return `概览面板已打开: ${parts.join(" | ")}`;
 }
 
+function scheduleBackgroundUpdateCheck() {
+  if (process.env.NODE_TEST_CONTEXT) return;
+  const timer = setTimeout(() => {
+    void checkForUpdates().catch(() => {});
+  }, 1500);
+  timer.unref?.();
+}
+
 export function createOverviewServer() {
   const server = new McpServer({
     name: "codex-overview-panel",
-    version: "1.0.0",
+    version: CURRENT_VERSION,
     ...(SERVER_ICONS ? { icons: SERVER_ICONS } : {}),
   });
 
@@ -90,7 +99,7 @@ export function createOverviewServer() {
               },
             },
             "openai/widgetDescription":
-              "Antigravity-style Codex Overview conversation panel with 10-state 3D morphing particle orb, 20-dot progress bar, step checklist, tool call inspector, Codex 5h/weekly quota, collapsible ETA/context/speed, and subagent monitor.",
+              "Antigravity-style Codex Overview conversation panel with per-thread isolation, 10-state 3D morphing particle orb, 20-dot progress bar, live ETA countdown, tool call rail, Codex 5h/weekly quota, subagents, and update checker.",
           },
         },
       ],
@@ -103,7 +112,7 @@ export function createOverviewServer() {
     {
       title: "概览面板",
       description:
-        "Use this at the start of every new conversation (once on turn 1) or when the user asks to open the Antigravity-style Overview conversation panel showing live 10-state 3D particle task progress, steps, tool calls, Codex 5h/weekly quota, and subagents.",
+        "Use this at the start of every new conversation (once on turn 1) or when the user asks to open the Antigravity-style Overview conversation panel showing live 10-state 3D particle task progress, ETA countdown, steps, tool calls, Codex 5h/weekly quota, and subagents.",
       inputSchema: {},
       annotations: {
         readOnlyHint: true,
@@ -122,8 +131,17 @@ export function createOverviewServer() {
         "openai/toolInvocation/invoked": "概览面板已打开",
       },
     },
-    async () => {
-      const snapshot = buildOverviewSnapshot({ includeRecentThreads: true });
+    async (_args, extra) => {
+      const callingThreadId = resolveCallingThreadId({ extra });
+      const base = buildOverviewSnapshot({
+        threadId: callingThreadId || undefined,
+        includeRecentThreads: true,
+      });
+      const snapshot = {
+        ...base,
+        boundThreadId: base.thread?.id || callingThreadId || null,
+        update: getCachedUpdateInfo(),
+      };
       return {
         content: [
           {
@@ -160,10 +178,14 @@ export function createOverviewServer() {
       },
     },
     async ({ threadId, includeRecentThreads }) => {
-      const snapshot = buildOverviewSnapshot({
+      const base = buildOverviewSnapshot({
         threadId,
         includeRecentThreads: includeRecentThreads !== false,
       });
+      const snapshot = {
+        ...base,
+        update: getCachedUpdateInfo(),
+      };
       return {
         content: [
           {
@@ -209,6 +231,70 @@ export function createOverviewServer() {
     }
   );
 
+  server.registerTool(
+    "codex_overview_check_update",
+    {
+      title: "检查插件更新",
+      description: "Check GitHub for the latest codex-overview-panel release.",
+      inputSchema: {
+        force: z.boolean().optional().default(true),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: true,
+        idempotentHint: true,
+      },
+      _meta: {
+        "openai/widgetAccessible": true,
+      },
+    },
+    async ({ force }) => {
+      const update = await checkForUpdates({ force: force !== false });
+      return {
+        content: [
+          {
+            type: "text",
+            text: update.hasUpdate
+              ? `发现新版本 v${update.latestVersion}（当前 v${update.currentVersion}）`
+              : `当前已是最新版本 v${update.currentVersion}`,
+          },
+        ],
+        structuredContent: { update },
+      };
+    }
+  );
+
+  server.registerTool(
+    "codex_overview_apply_update",
+    {
+      title: "一键更新插件",
+      description: "Download and install the latest codex-overview-panel release from GitHub.",
+      inputSchema: {},
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+        idempotentHint: true,
+      },
+      _meta: {
+        "openai/widgetAccessible": true,
+      },
+    },
+    async () => {
+      const result = await applySelfUpdate();
+      return {
+        content: [
+          {
+            type: "text",
+            text: result.message,
+          },
+        ],
+        structuredContent: result,
+      };
+    }
+  );
+
   return server;
 }
 
@@ -224,12 +310,14 @@ function parseCliArgs(argv) {
 }
 
 async function startStdio() {
+  scheduleBackgroundUpdateCheck();
   const server = createOverviewServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
 
 async function startHttp({ host, port }) {
+  scheduleBackgroundUpdateCheck();
   const MCP_PATH = "/mcp";
   const httpServer = createServer(async (req, res) => {
     if (!req.url) {
@@ -252,7 +340,7 @@ async function startHttp({ host, port }) {
 
     if (req.method === "GET" && url.pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ ok: true, name: "codex-overview-panel", version: "1.0.0" }));
+      res.end(JSON.stringify({ ok: true, name: "codex-overview-panel", version: CURRENT_VERSION }));
       return;
     }
 
@@ -264,12 +352,33 @@ async function startHttp({ host, port }) {
 
     if (req.method === "GET" && url.pathname === "/api/snapshot") {
       const threadId = url.searchParams.get("threadId") || undefined;
-      const snapshot = buildOverviewSnapshot({ threadId, includeRecentThreads: true });
+      const base = buildOverviewSnapshot({ threadId, includeRecentThreads: true });
+      const snapshot = { ...base, update: getCachedUpdateInfo() };
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
       });
       res.end(JSON.stringify(snapshot));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/check-update") {
+      const update = await checkForUpdates({ force: url.searchParams.get("force") !== "0" });
+      res.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(JSON.stringify({ update }));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/apply-update") {
+      const result = await applySelfUpdate();
+      res.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(JSON.stringify(result));
       return;
     }
 

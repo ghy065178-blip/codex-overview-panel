@@ -1,6 +1,6 @@
 {
   "name": "codex-overview-panel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Antigravity-style Overview conversation panel for Codex Desktop.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",

@@ -1,6 +1,6 @@
 {
   "name": "codex-overview-panel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Cross-platform Codex official plugin with an Antigravity-style Overview conversation panel: 10-state 3D morphing particle orb, 20-dot progress bar, steps, tool calls, Codex 5h/weekly quota, collapsible ETA/context/speed, and subagent monitor.",
   "license": "MIT",
